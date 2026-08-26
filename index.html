@@ -1,0 +1,674 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pkt-decoder</title>
+<meta name="description" content="Paste raw packet hex and see the Ethernet, IPv4, TCP/UDP/ICMP headers decoded field-by-field, with checksum validation, entirely client-side.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0b0c12;
+  --surface: #12141d;
+  --surface-2: #181b26;
+  --border: #262b3a;
+  --border-soft: #1c2030;
+  --text: #e7e9f2;
+  --text-muted: #9096ab;
+  --text-dim: #5b6178;
+  --accent: #60a5fa;
+  --accent-soft: rgba(96,165,250, 0.14);
+  --accent-border: rgba(96,165,250, 0.35);
+  --good: #4ade80;
+  --warn: #fbbf24;
+  --bad: #fb7185;
+  --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --sans: 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--text);
+}
+
+body {
+  font-family: var(--sans);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 48px 20px 32px;
+  line-height: 1.55;
+}
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 800px 500px at 15% -10%, var(--accent-soft), transparent 60%),
+    radial-gradient(ellipse 600px 400px at 100% 10%, rgba(255,255,255,0.02), transparent 60%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.wrap {
+  width: 100%;
+  max-width: 760px;
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+header.page-head {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--border-soft);
+}
+
+.kicker {
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+
+.kicker a { color: var(--text-dim); text-decoration: none; border-bottom: 1px dotted var(--text-dim); }
+.kicker a:hover { color: var(--accent); border-color: var(--accent); }
+
+h1 {
+  font-family: var(--mono);
+  font-size: clamp(28px, 5vw, 36px);
+  font-weight: 700;
+  margin: 0;
+  color: var(--text);
+  text-wrap: balance;
+}
+
+h1 .bracket { color: var(--accent); }
+
+.tagline {
+  font-size: 15px;
+  color: var(--text-muted);
+  max-width: 62ch;
+  text-wrap: balance;
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.card h2 {
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.card h2::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  flex: none;
+}
+
+label {
+  font-size: 13px;
+  color: var(--text-muted);
+  display: block;
+  margin-bottom: 6px;
+}
+
+input[type="text"], input[type="password"], input[type="number"], textarea, select {
+  width: 100%;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 14px;
+  padding: 10px 12px;
+  outline: none;
+  transition: border-color .15s ease;
+}
+
+textarea { resize: vertical; min-height: 90px; }
+
+input:focus, textarea:focus, select:focus, button:focus-visible {
+  border-color: var(--accent);
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.row { display: flex; gap: 12px; flex-wrap: wrap; }
+.row > * { flex: 1; min-width: 140px; }
+
+button {
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  color: var(--accent);
+  padding: 9px 14px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background .15s ease, transform .1s ease;
+}
+
+button:hover { background: var(--accent-border); }
+button:active { transform: scale(0.98); }
+
+button.ghost {
+  background: transparent;
+  border-color: var(--border);
+  color: var(--text-muted);
+}
+button.ghost:hover { border-color: var(--text-muted); color: var(--text); background: var(--surface-2); }
+
+.output-field {
+  position: relative;
+}
+
+.output-field .copy-btn {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  padding: 4px 10px;
+  font-size: 11px;
+}
+
+.mono-out {
+  font-family: var(--mono);
+  font-size: 13px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px 14px;
+  word-break: break-all;
+  white-space: pre-wrap;
+  color: var(--text);
+  min-height: 20px;
+}
+
+.field-label-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.field-label-row label { margin-bottom: 0; }
+
+.hash-row { display: flex; flex-direction: column; gap: 4px; }
+.hash-row .algo { font-family: var(--mono); font-size: 11px; letter-spacing: 0.08em; color: var(--text-dim); text-transform: uppercase; }
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--mono);
+  font-size: 12px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+}
+
+.pill.good { color: var(--good); border-color: rgba(74,222,128,0.35); background: rgba(74,222,128,0.08); }
+.pill.warn { color: var(--warn); border-color: rgba(251,191,36,0.35); background: rgba(251,191,36,0.08); }
+.pill.bad { color: var(--bad); border-color: rgba(251,113,133,0.35); background: rgba(251,113,133,0.08); }
+
+.banner {
+  border-radius: 8px;
+  padding: 10px 14px;
+  font-size: 13px;
+  border: 1px solid var(--border);
+  display: none;
+}
+.banner.show { display: block; }
+.banner.warn { background: rgba(251,191,36,0.08); border-color: rgba(251,191,36,0.35); color: var(--warn); }
+.banner.bad { background: rgba(251,113,133,0.08); border-color: rgba(251,113,133,0.35); color: var(--bad); }
+
+table { border-collapse: collapse; width: 100%; font-family: var(--mono); font-size: 13px; }
+th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--border-soft); }
+th { color: var(--text-dim); font-weight: 500; text-transform: uppercase; font-size: 11px; letter-spacing: .06em; }
+tbody tr:hover { background: var(--surface-2); }
+
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 560px) { .grid-2 { grid-template-columns: 1fr; } }
+
+.slider-row { display: flex; align-items: center; gap: 12px; }
+.slider-row input[type="range"] { flex: 1; accent-color: var(--accent); }
+.slider-val { font-family: var(--mono); color: var(--accent); min-width: 2.5em; text-align: right; }
+
+.bar {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  overflow: hidden;
+  border: 1px solid var(--border);
+}
+.bar-fill { height: 100%; border-radius: 999px; transition: width .2s ease, background .2s ease; }
+
+.overflow-x { overflow-x: auto; }
+
+.mono { font-family: var(--mono); }
+
+.copy-inline {
+  background: none;
+  border: none;
+  color: var(--text-dim);
+  cursor: pointer;
+  font-family: var(--mono);
+  font-size: 11px;
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+.copy-inline:hover { color: var(--accent); background: var(--surface-2); }
+
+footer.page-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 4px;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--text-dim);
+  padding-top: 12px;
+  text-align: center;
+}
+footer.page-foot a { color: var(--text-muted); text-decoration: none; }
+footer.page-foot a:hover { color: var(--accent); }
+footer.page-foot .dot { color: var(--border); margin: 0 2px; }
+footer.page-foot .home { color: var(--accent); }
+
+.hint { font-size: 12px; color: var(--text-dim); }
+
+::selection { background: var(--accent-soft); color: var(--text); }
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="page-head">
+    <div class="kicker">part of a small toolkit &middot; <a href="https://m4tthew.org">m4tthew.org</a></div>
+    <h1><span class="bracket">&gt;</span> pkt-decoder</h1>
+    <p class="tagline">Ethernet / IPv4 / TCP / UDP / ICMP header decoder</p>
+  </header>
+
+  
+<div class="card">
+  <h2>Input</h2>
+  <div class="row">
+    <div style="flex:2;">
+      <label for="pkt-input">Raw packet hex (Ethernet frame, e.g. Wireshark "Copy as Hex Stream")</label>
+      <textarea id="pkt-input" spellcheck="false">aabbccddeeff1122334455660800450000281c4640004006deaa0a0000055db8d822d43101bb000003e8000000005002faf09b3d0000</textarea>
+    </div>
+    <div>
+      <label for="pkt-preset">Load example</label>
+      <select id="pkt-preset">
+        <option value="tcp">TCP SYN</option>
+        <option value="udp">UDP datagram</option>
+        <option value="icmp">ICMP echo request</option>
+      </select>
+    </div>
+  </div>
+  <div id="pkt-error" class="banner bad"></div>
+</div>
+
+<div class="card" id="pkt-eth-card" style="display:none;">
+  <h2>Ethernet</h2>
+  <div class="overflow-x"><table><tbody id="pkt-eth-body"></tbody></table></div>
+</div>
+
+<div class="card" id="pkt-ip-card" style="display:none;">
+  <h2>IPv4</h2>
+  <div class="overflow-x"><table><tbody id="pkt-ip-body"></tbody></table></div>
+</div>
+
+<div class="card" id="pkt-tx-card" style="display:none;">
+  <h2 id="pkt-tx-title">Transport</h2>
+  <div id="pkt-tx-flags" style="display:none;"></div>
+  <div class="overflow-x"><table><tbody id="pkt-tx-body"></tbody></table></div>
+</div>
+
+<div class="card" id="pkt-payload-card" style="display:none;">
+  <h2>Payload</h2>
+  <p class="hint" id="pkt-payload-len"></p>
+  <pre class="mono-out" id="pkt-payload-dump" style="overflow-x:auto;"></pre>
+</div>
+
+
+  <footer class="page-foot">
+    <a href="https://github.com/Kaazmo7/cidr-calc">cidr-calc</a><span class="dot">&middot;</span><a href="https://github.com/Kaazmo7/hashkit">hashkit</a><span class="dot">&middot;</span><a href="https://github.com/Kaazmo7/jwt-inspector">jwt-inspector</a><span class="dot">&middot;</span><a href="https://github.com/Kaazmo7/cipher-toolkit">cipher-toolkit</a><span class="dot">&middot;</span><a href="https://github.com/Kaazmo7/passphrase-lab">passphrase-lab</a><span class="dot">&middot;</span><a href="https://github.com/Kaazmo7/log-triage">log-triage</a><span class="dot">&middot;</span><a href="https://github.com/Kaazmo7/exif-scope">exif-scope</a><span class="dot">&middot;</span><a href="https://github.com/Kaazmo7/magic-bytes">magic-bytes</a><span class="dot">&middot;</span><a href="https://github.com/Kaazmo7/header-audit">header-audit</a>
+    <span class="dot">&middot;</span>
+    <a class="home" href="https://m4tthew.org">m4tthew.org</a>
+  </footer>
+</div>
+<script>
+
+function bytesToBase64(bytes) {
+  let binary = '';
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+  }
+  return btoa(binary);
+}
+function base64ToBytes(b64) {
+  const binary = atob(b64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return bytes;
+}
+document.addEventListener('click', function (e) {
+  const btn = e.target.closest('[data-copy-target]');
+  if (!btn) return;
+  const el = document.getElementById(btn.getAttribute('data-copy-target'));
+  if (!el) return;
+  const text = el.value !== undefined ? el.value : el.textContent;
+  navigator.clipboard.writeText(text).then(function () {
+    const original = btn.textContent;
+    btn.textContent = 'copied';
+    setTimeout(function () { btn.textContent = original; }, 1200);
+  }).catch(function () {});
+});
+
+
+
+const PKT_PRESETS = {
+  tcp: 'aabbccddeeff1122334455660800450000281c4640004006deaa0a0000055db8d822d43101bb000003e8000000005002faf09b3d0000',
+  udp: 'aabbccddeeff1122334455660800450000203fa1000040117f02ac10000a08080808ca6f0035000cdb69deadbeef',
+  icmp: 'aabbccddeeff11223344556608004500003c3fa1000040017ef6ac10000a0808080808003b27123400016162636465666768696a6b6c6d6e6f7071727374757677616263646566676869'
+};
+
+function parseHexBytes(str) {
+  const clean = str.trim().replace(/0x/gi, '').replace(/[:\-\s,]/g, '');
+  if (!/^[0-9a-fA-F]*$/.test(clean) || clean.length % 2 !== 0 || clean.length === 0) return null;
+  const bytes = new Uint8Array(clean.length / 2);
+  for (let i = 0; i < bytes.length; i++) bytes[i] = parseInt(clean.substr(i * 2, 2), 16);
+  return bytes;
+}
+
+function macStr(b, o) {
+  return Array.from(b.slice(o, o + 6)).map(x => x.toString(16).padStart(2, '0')).join(':');
+}
+function ipStr(b, o) {
+  return [b[o], b[o+1], b[o+2], b[o+3]].join('.');
+}
+function hex(n, digits) { return '0x' + n.toString(16).padStart(digits, '0'); }
+
+function foldSum16(chunks) {
+  let bytes = [];
+  for (const c of chunks) bytes = bytes.concat(Array.from(c));
+  if (bytes.length % 2) bytes.push(0);
+  let sum = 0;
+  for (let i = 0; i < bytes.length; i += 2) sum += (bytes[i] << 8) | bytes[i + 1];
+  while (sum >> 16) sum = (sum & 0xFFFF) + (sum >>> 16);
+  return sum & 0xFFFF;
+}
+
+const ETHERTYPES = { 0x0800: 'IPv4', 0x0806: 'ARP', 0x86DD: 'IPv6', 0x8100: 'VLAN (802.1Q)' };
+const IP_PROTOCOLS = { 1: 'ICMP', 2: 'IGMP', 6: 'TCP', 17: 'UDP', 41: 'IPv6-in-IP', 47: 'GRE', 50: 'ESP', 51: 'AH', 58: 'ICMPv6', 89: 'OSPF', 132: 'SCTP' };
+const ICMP_TYPES = { 0: 'Echo Reply', 3: 'Destination Unreachable', 5: 'Redirect', 8: 'Echo Request', 11: 'Time Exceeded', 12: 'Parameter Problem', 13: 'Timestamp', 14: 'Timestamp Reply' };
+const TCP_FLAG_BITS = [['NS', 0x100], ['CWR', 0x80], ['ECE', 0x40], ['URG', 0x20], ['ACK', 0x10], ['PSH', 0x08], ['RST', 0x04], ['SYN', 0x02], ['FIN', 0x01]];
+
+function addRow(tbody, label, value, mono) {
+  const tr = document.createElement('tr');
+  const td1 = document.createElement('td'); td1.textContent = label; td1.style.color = 'var(--text-dim)';
+  const td2 = document.createElement('td'); td2.textContent = value; if (mono !== false) td2.className = 'mono';
+  tr.appendChild(td1); tr.appendChild(td2);
+  tbody.appendChild(tr);
+}
+function checksumPill(valid) {
+  const span = document.createElement('span');
+  span.className = 'pill ' + (valid ? 'good' : 'bad');
+  span.textContent = valid ? 'valid' : 'invalid';
+  return span;
+}
+function addChecksumRow(tbody, label, value, valid) {
+  const tr = document.createElement('tr');
+  const td1 = document.createElement('td'); td1.textContent = label; td1.style.color = 'var(--text-dim)';
+  const td2 = document.createElement('td'); td2.className = 'mono';
+  td2.append(value + '  ');
+  td2.appendChild(checksumPill(valid));
+  tr.appendChild(td1); tr.appendChild(td2);
+  tbody.appendChild(tr);
+}
+
+function hexDump(bytes) {
+  const lines = [];
+  for (let i = 0; i < bytes.length; i += 16) {
+    const chunk = bytes.slice(i, i + 16);
+    const offset = i.toString(16).padStart(6, '0');
+    const hexPart = Array.from(chunk).map(b => b.toString(16).padStart(2, '0')).join(' ').padEnd(47, ' ');
+    const asciiPart = Array.from(chunk).map(b => (b >= 32 && b < 127) ? String.fromCharCode(b) : '.').join('');
+    lines.push(offset + '  ' + hexPart + '  ' + asciiPart);
+  }
+  return lines.join('\n');
+}
+
+function hide(id) { document.getElementById(id).style.display = 'none'; }
+function show(id, disp) { document.getElementById(id).style.display = disp || 'flex'; }
+
+function decodePacket() {
+  const err = document.getElementById('pkt-error');
+  err.classList.remove('show');
+  ['pkt-eth-card', 'pkt-ip-card', 'pkt-tx-card', 'pkt-payload-card'].forEach(hide);
+
+  const bytes = parseHexBytes(document.getElementById('pkt-input').value);
+  if (!bytes) { err.textContent = 'Enter valid hex bytes (spaces, colons, and 0x prefixes are fine).'; err.classList.add('show'); return; }
+  if (bytes.length < 14) { err.textContent = 'Need at least 14 bytes for an Ethernet header.'; err.classList.add('show'); return; }
+
+  const ethBody = document.getElementById('pkt-eth-body'); ethBody.innerHTML = '';
+  const etherType = (bytes[12] << 8) | bytes[13];
+  addRow(ethBody, 'Destination MAC', macStr(bytes, 0));
+  addRow(ethBody, 'Source MAC', macStr(bytes, 6));
+  addRow(ethBody, 'EtherType', hex(etherType, 4) + '  (' + (ETHERTYPES[etherType] || 'unknown') + ')');
+  show('pkt-eth-card');
+
+  if (etherType !== 0x0800) {
+    if (bytes.length > 14) {
+      document.getElementById('pkt-payload-len').textContent = (bytes.length - 14) + ' bytes after Ethernet header — decoding stops here (only IPv4 is parsed further).';
+      document.getElementById('pkt-payload-dump').textContent = hexDump(bytes.slice(14));
+      show('pkt-payload-card');
+    }
+    return;
+  }
+
+  if (bytes.length < 34) { err.textContent = 'EtherType is IPv4 but there are not enough bytes left for a 20-byte IP header.'; err.classList.add('show'); return; }
+
+  const ipStart = 14;
+  const versionIhl = bytes[ipStart];
+  const version = versionIhl >> 4;
+  const ihl = versionIhl & 0x0f;
+  const ipHeaderLen = ihl * 4;
+  if (version !== 4 || ipHeaderLen < 20 || ipStart + ipHeaderLen > bytes.length) {
+    err.textContent = 'Malformed IPv4 header (bad version or header length).';
+    err.classList.add('show');
+    return;
+  }
+  const ipBytes = bytes.slice(ipStart, ipStart + ipHeaderLen);
+  const dscpEcn = bytes[ipStart + 1];
+  const totalLength = (bytes[ipStart + 2] << 8) | bytes[ipStart + 3];
+  const identification = (bytes[ipStart + 4] << 8) | bytes[ipStart + 5];
+  const flagsFrag = (bytes[ipStart + 6] << 8) | bytes[ipStart + 7];
+  const ipFlags = flagsFrag >> 13;
+  const fragOffset = flagsFrag & 0x1fff;
+  const ttl = bytes[ipStart + 8];
+  const protocol = bytes[ipStart + 9];
+  const ipChecksumDeclared = (bytes[ipStart + 10] << 8) | bytes[ipStart + 11];
+  const srcIp = ipStr(bytes, ipStart + 12);
+  const dstIp = ipStr(bytes, ipStart + 16);
+  const ipValid = foldSum16([ipBytes]) === 0xFFFF;
+
+  const ipBody = document.getElementById('pkt-ip-body'); ipBody.innerHTML = '';
+  addRow(ipBody, 'Version', String(version));
+  addRow(ipBody, 'Header length', ihl + ' words (' + ipHeaderLen + ' bytes)' + (ipHeaderLen > 20 ? ' — options present, not decoded' : ''));
+  addRow(ipBody, 'DSCP / ECN', hex(dscpEcn, 2));
+  addRow(ipBody, 'Total length', totalLength + ' bytes');
+  addRow(ipBody, 'Identification', hex(identification, 4));
+  const flagBits = [];
+  if (ipFlags & 0x2) flagBits.push('DF');
+  if (ipFlags & 0x1) flagBits.push('MF');
+  addRow(ipBody, 'Flags', flagBits.length ? flagBits.join(', ') : 'none');
+  addRow(ipBody, 'Fragment offset', String(fragOffset));
+  addRow(ipBody, 'TTL', String(ttl));
+  addRow(ipBody, 'Protocol', protocol + '  (' + (IP_PROTOCOLS[protocol] || 'unknown') + ')');
+  addChecksumRow(ipBody, 'Header checksum', hex(ipChecksumDeclared, 4), ipValid);
+  addRow(ipBody, 'Source IP', srcIp);
+  addRow(ipBody, 'Destination IP', dstIp);
+  show('pkt-ip-card');
+
+  const txStart = ipStart + ipHeaderLen;
+  const ipPayloadLen = Math.max(0, Math.min(totalLength, bytes.length - ipStart) - ipHeaderLen);
+  const txBytes = bytes.slice(txStart, txStart + ipPayloadLen);
+  const txCard = document.getElementById('pkt-tx-card');
+  const txTitle = document.getElementById('pkt-tx-title');
+  const txBody = document.getElementById('pkt-tx-body'); txBody.innerHTML = '';
+  const txFlagsWrap = document.getElementById('pkt-tx-flags'); txFlagsWrap.innerHTML = ''; txFlagsWrap.style.display = 'none';
+
+  if (protocol === 6 && txBytes.length >= 20) {
+    txTitle.textContent = 'TCP';
+    const srcPort = (txBytes[0] << 8) | txBytes[1];
+    const dstPort = (txBytes[2] << 8) | txBytes[3];
+    const seq = ((txBytes[4] << 24) | (txBytes[5] << 16) | (txBytes[6] << 8) | txBytes[7]) >>> 0;
+    const ackNum = ((txBytes[8] << 24) | (txBytes[9] << 16) | (txBytes[10] << 8) | txBytes[11]) >>> 0;
+    const dataOffset = txBytes[12] >> 4;
+    const tcpHeaderLen = dataOffset * 4;
+    const flagsVal = ((txBytes[12] & 0x01) << 8) | txBytes[13];
+    const window = (txBytes[14] << 8) | txBytes[15];
+    const tcpChecksumDeclared = (txBytes[16] << 8) | txBytes[17];
+    const urgent = (txBytes[18] << 8) | txBytes[19];
+
+    const pseudo = new Uint8Array(12);
+    pseudo.set(bytes.slice(ipStart + 12, ipStart + 16), 0);
+    pseudo.set(bytes.slice(ipStart + 16, ipStart + 20), 4);
+    pseudo[8] = 0; pseudo[9] = 6;
+    pseudo[10] = (txBytes.length >> 8) & 0xff; pseudo[11] = txBytes.length & 0xff;
+    const tcpValid = foldSum16([pseudo, txBytes]) === 0xFFFF;
+
+    const setFlags = TCP_FLAG_BITS.filter(([name, bit]) => flagsVal & bit).map(([name]) => name);
+    txFlagsWrap.style.display = 'flex'; txFlagsWrap.style.flexWrap = 'wrap'; txFlagsWrap.style.gap = '6px';
+    TCP_FLAG_BITS.forEach(([name, bit]) => {
+      const pill = document.createElement('span');
+      pill.className = 'pill' + ((flagsVal & bit) ? ' good' : '');
+      pill.textContent = name;
+      txFlagsWrap.appendChild(pill);
+    });
+
+    addRow(txBody, 'Source port', String(srcPort));
+    addRow(txBody, 'Destination port', String(dstPort));
+    addRow(txBody, 'Sequence number', String(seq));
+    addRow(txBody, 'Acknowledgment number', String(ackNum));
+    addRow(txBody, 'Data offset', dataOffset + ' words (' + tcpHeaderLen + ' bytes)' + (tcpHeaderLen > 20 ? ' — options present, not decoded' : ''));
+    addRow(txBody, 'Window size', String(window));
+    addChecksumRow(txBody, 'Checksum', hex(tcpChecksumDeclared, 4), tcpValid);
+    addRow(txBody, 'Urgent pointer', String(urgent));
+    show('pkt-tx-card');
+
+    const payload = txBytes.slice(tcpHeaderLen);
+    if (payload.length) {
+      document.getElementById('pkt-payload-len').textContent = payload.length + ' bytes of TCP payload';
+      document.getElementById('pkt-payload-dump').textContent = hexDump(payload);
+      show('pkt-payload-card');
+    }
+  } else if (protocol === 17 && txBytes.length >= 8) {
+    txTitle.textContent = 'UDP';
+    const srcPort = (txBytes[0] << 8) | txBytes[1];
+    const dstPort = (txBytes[2] << 8) | txBytes[3];
+    const udpLen = (txBytes[4] << 8) | txBytes[5];
+    const udpChecksumDeclared = (txBytes[6] << 8) | txBytes[7];
+
+    const pseudo = new Uint8Array(12);
+    pseudo.set(bytes.slice(ipStart + 12, ipStart + 16), 0);
+    pseudo.set(bytes.slice(ipStart + 16, ipStart + 20), 4);
+    pseudo[8] = 0; pseudo[9] = 17;
+    pseudo[10] = (udpLen >> 8) & 0xff; pseudo[11] = udpLen & 0xff;
+    const udpBytesForSum = txBytes.slice(0, udpLen);
+    const udpValid = udpChecksumDeclared === 0 || foldSum16([pseudo, udpBytesForSum]) === 0xFFFF;
+
+    addRow(txBody, 'Source port', String(srcPort));
+    addRow(txBody, 'Destination port', String(dstPort));
+    addRow(txBody, 'Length', udpLen + ' bytes (header + data)');
+    addChecksumRow(txBody, 'Checksum', udpChecksumDeclared === 0 ? '0x0000 (not used)' : hex(udpChecksumDeclared, 4), udpValid);
+    show('pkt-tx-card');
+
+    const payload = txBytes.slice(8, udpLen);
+    if (payload.length) {
+      document.getElementById('pkt-payload-len').textContent = payload.length + ' bytes of UDP payload';
+      document.getElementById('pkt-payload-dump').textContent = hexDump(payload);
+      show('pkt-payload-card');
+    }
+  } else if (protocol === 1 && txBytes.length >= 8) {
+    txTitle.textContent = 'ICMP';
+    const type = txBytes[0];
+    const code = txBytes[1];
+    const icmpChecksumDeclared = (txBytes[2] << 8) | txBytes[3];
+    const icmpValid = foldSum16([txBytes]) === 0xFFFF;
+
+    addRow(txBody, 'Type', type + '  (' + (ICMP_TYPES[type] || 'unknown') + ')');
+    addRow(txBody, 'Code', String(code));
+    addChecksumRow(txBody, 'Checksum', hex(icmpChecksumDeclared, 4), icmpValid);
+    if (type === 0 || type === 8) {
+      const id = (txBytes[4] << 8) | txBytes[5];
+      const seqNum = (txBytes[6] << 8) | txBytes[7];
+      addRow(txBody, 'Identifier', hex(id, 4));
+      addRow(txBody, 'Sequence number', String(seqNum));
+    }
+    show('pkt-tx-card');
+
+    const payload = txBytes.slice(8);
+    if (payload.length) {
+      document.getElementById('pkt-payload-len').textContent = payload.length + ' bytes of ICMP data';
+      document.getElementById('pkt-payload-dump').textContent = hexDump(payload);
+      show('pkt-payload-card');
+    }
+  } else if (txBytes.length) {
+    document.getElementById('pkt-payload-len').textContent = txBytes.length + ' bytes of IP payload (protocol ' + protocol + ' not decoded)';
+    document.getElementById('pkt-payload-dump').textContent = hexDump(txBytes);
+    show('pkt-payload-card');
+  }
+}
+
+document.getElementById('pkt-input').addEventListener('input', decodePacket);
+document.getElementById('pkt-preset').addEventListener('change', function () {
+  document.getElementById('pkt-input').value = PKT_PRESETS[this.value];
+  decodePacket();
+});
+decodePacket();
+
+</script>
+</body>
+</html>
