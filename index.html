@@ -1,0 +1,642 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>exif-scope</title>
+<meta name="description" content="Upload a JPEG to see its EXIF camera info and GPS coordinates decoded in the browser, plus a one-click metadata-stripped copy. Nothing is uploaded anywhere.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0b0c12;
+  --surface: #12141d;
+  --surface-2: #181b26;
+  --border: #262b3a;
+  --border-soft: #1c2030;
+  --text: #e7e9f2;
+  --text-muted: #9096ab;
+  --text-dim: #5b6178;
+  --accent: #2dd4bf;
+  --accent-soft: rgba(45,212,191, 0.14);
+  --accent-border: rgba(45,212,191, 0.35);
+  --good: #4ade80;
+  --warn: #fbbf24;
+  --bad: #fb7185;
+  --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --sans: 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--text);
+}
+
+body {
+  font-family: var(--sans);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 48px 20px 32px;
+  line-height: 1.55;
+}
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 800px 500px at 15% -10%, var(--accent-soft), transparent 60%),
+    radial-gradient(ellipse 600px 400px at 100% 10%, rgba(255,255,255,0.02), transparent 60%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.wrap {
+  width: 100%;
+  max-width: 760px;
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+header.page-head {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--border-soft);
+}
+
+.kicker {
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+
+.kicker a { color: var(--text-dim); text-decoration: none; border-bottom: 1px dotted var(--text-dim); }
+.kicker a:hover { color: var(--accent); border-color: var(--accent); }
+
+h1 {
+  font-family: var(--mono);
+  font-size: clamp(28px, 5vw, 36px);
+  font-weight: 700;
+  margin: 0;
+  color: var(--text);
+  text-wrap: balance;
+}
+
+h1 .bracket { color: var(--accent); }
+
+.tagline {
+  font-size: 15px;
+  color: var(--text-muted);
+  max-width: 62ch;
+  text-wrap: balance;
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.card h2 {
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.card h2::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  flex: none;
+}
+
+label {
+  font-size: 13px;
+  color: var(--text-muted);
+  display: block;
+  margin-bottom: 6px;
+}
+
+input[type="text"], input[type="password"], input[type="number"], textarea, select {
+  width: 100%;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 14px;
+  padding: 10px 12px;
+  outline: none;
+  transition: border-color .15s ease;
+}
+
+textarea { resize: vertical; min-height: 90px; }
+
+input:focus, textarea:focus, select:focus, button:focus-visible {
+  border-color: var(--accent);
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.row { display: flex; gap: 12px; flex-wrap: wrap; }
+.row > * { flex: 1; min-width: 140px; }
+
+button {
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  color: var(--accent);
+  padding: 9px 14px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background .15s ease, transform .1s ease;
+}
+
+button:hover { background: var(--accent-border); }
+button:active { transform: scale(0.98); }
+
+button.ghost {
+  background: transparent;
+  border-color: var(--border);
+  color: var(--text-muted);
+}
+button.ghost:hover { border-color: var(--text-muted); color: var(--text); background: var(--surface-2); }
+
+.output-field {
+  position: relative;
+}
+
+.output-field .copy-btn {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  padding: 4px 10px;
+  font-size: 11px;
+}
+
+.mono-out {
+  font-family: var(--mono);
+  font-size: 13px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px 14px;
+  word-break: break-all;
+  white-space: pre-wrap;
+  color: var(--text);
+  min-height: 20px;
+}
+
+.field-label-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.field-label-row label { margin-bottom: 0; }
+
+.hash-row { display: flex; flex-direction: column; gap: 4px; }
+.hash-row .algo { font-family: var(--mono); font-size: 11px; letter-spacing: 0.08em; color: var(--text-dim); text-transform: uppercase; }
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--mono);
+  font-size: 12px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+}
+
+.pill.good { color: var(--good); border-color: rgba(74,222,128,0.35); background: rgba(74,222,128,0.08); }
+.pill.warn { color: var(--warn); border-color: rgba(251,191,36,0.35); background: rgba(251,191,36,0.08); }
+.pill.bad { color: var(--bad); border-color: rgba(251,113,133,0.35); background: rgba(251,113,133,0.08); }
+
+.banner {
+  border-radius: 8px;
+  padding: 10px 14px;
+  font-size: 13px;
+  border: 1px solid var(--border);
+  display: none;
+}
+.banner.show { display: block; }
+.banner.warn { background: rgba(251,191,36,0.08); border-color: rgba(251,191,36,0.35); color: var(--warn); }
+.banner.bad { background: rgba(251,113,133,0.08); border-color: rgba(251,113,133,0.35); color: var(--bad); }
+
+table { border-collapse: collapse; width: 100%; font-family: var(--mono); font-size: 13px; }
+th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--border-soft); }
+th { color: var(--text-dim); font-weight: 500; text-transform: uppercase; font-size: 11px; letter-spacing: .06em; }
+tbody tr:hover { background: var(--surface-2); }
+
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 560px) { .grid-2 { grid-template-columns: 1fr; } }
+
+.slider-row { display: flex; align-items: center; gap: 12px; }
+.slider-row input[type="range"] { flex: 1; accent-color: var(--accent); }
+.slider-val { font-family: var(--mono); color: var(--accent); min-width: 2.5em; text-align: right; }
+
+.bar {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  overflow: hidden;
+  border: 1px solid var(--border);
+}
+.bar-fill { height: 100%; border-radius: 999px; transition: width .2s ease, background .2s ease; }
+
+.overflow-x { overflow-x: auto; }
+
+.mono { font-family: var(--mono); }
+
+.copy-inline {
+  background: none;
+  border: none;
+  color: var(--text-dim);
+  cursor: pointer;
+  font-family: var(--mono);
+  font-size: 11px;
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+.copy-inline:hover { color: var(--accent); background: var(--surface-2); }
+
+footer.page-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 4px;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--text-dim);
+  padding-top: 12px;
+  text-align: center;
+}
+footer.page-foot a { color: var(--text-muted); text-decoration: none; }
+footer.page-foot a:hover { color: var(--accent); }
+footer.page-foot .dot { color: var(--border); margin: 0 2px; }
+footer.page-foot .home { color: var(--accent); }
+
+.hint { font-size: 12px; color: var(--text-dim); }
+
+::selection { background: var(--accent-soft); color: var(--text); }
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="page-head">
+    <div class="kicker">part of a small toolkit &middot; <a href="https://m4tthew.org">m4tthew.org</a></div>
+    <h1><span class="bracket">&gt;</span> exif-scope</h1>
+    <p class="tagline">JPEG EXIF & GPS metadata viewer</p>
+  </header>
+
+  
+<div class="card">
+  <h2>Image</h2>
+  <label for="ex-file">Choose a JPEG</label>
+  <input type="file" id="ex-file" accept="image/jpeg,.jpg,.jpeg">
+  <div id="ex-error" class="banner bad"></div>
+  <div class="overflow-x" id="ex-fileinfo-wrap" style="display:none;">
+    <table><tbody id="ex-fileinfo-body"></tbody></table>
+  </div>
+</div>
+
+<div class="card" id="ex-tags-card" style="display:none;">
+  <h2>Camera / image tags</h2>
+  <div class="overflow-x"><table><tbody id="ex-tags-body"></tbody></table></div>
+</div>
+
+<div class="card" id="ex-gps-card" style="display:none;">
+  <h2>GPS</h2>
+  <div class="overflow-x"><table><tbody id="ex-gps-body"></tbody></table></div>
+  <a id="ex-map-link" href="#" target="_blank" rel="noopener" class="hint">View on OpenStreetMap &rarr;</a>
+</div>
+
+<div class="card" id="ex-none-card" style="display:none;">
+  <h2>Metadata</h2>
+  <p class="hint">No EXIF data found in this file — either it never had any, or it's already been stripped.</p>
+</div>
+
+<div class="card" id="ex-strip-card" style="display:none;">
+  <h2>Strip metadata</h2>
+  <p class="hint">Removes the entire EXIF segment (camera info, timestamps, and GPS) and gives you back a clean copy of the same image. Nothing is uploaded — this happens entirely in your browser.</p>
+  <a id="ex-strip-link" href="#" download="stripped.jpg"><button>Download stripped copy</button></a>
+</div>
+
+
+  <footer class="page-foot">
+    <a href="https://github.com/Kaazmo7/cidr-calc">cidr-calc</a><span class="dot">&middot;</span><a href="https://github.com/Kaazmo7/hashkit">hashkit</a><span class="dot">&middot;</span><a href="https://github.com/Kaazmo7/jwt-inspector">jwt-inspector</a><span class="dot">&middot;</span><a href="https://github.com/Kaazmo7/cipher-toolkit">cipher-toolkit</a><span class="dot">&middot;</span><a href="https://github.com/Kaazmo7/passphrase-lab">passphrase-lab</a><span class="dot">&middot;</span><a href="https://github.com/Kaazmo7/pkt-decoder">pkt-decoder</a><span class="dot">&middot;</span><a href="https://github.com/Kaazmo7/log-triage">log-triage</a><span class="dot">&middot;</span><a href="https://github.com/Kaazmo7/magic-bytes">magic-bytes</a><span class="dot">&middot;</span><a href="https://github.com/Kaazmo7/header-audit">header-audit</a>
+    <span class="dot">&middot;</span>
+    <a class="home" href="https://m4tthew.org">m4tthew.org</a>
+  </footer>
+</div>
+<script>
+
+function bytesToBase64(bytes) {
+  let binary = '';
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+  }
+  return btoa(binary);
+}
+function base64ToBytes(b64) {
+  const binary = atob(b64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return bytes;
+}
+document.addEventListener('click', function (e) {
+  const btn = e.target.closest('[data-copy-target]');
+  if (!btn) return;
+  const el = document.getElementById(btn.getAttribute('data-copy-target'));
+  if (!el) return;
+  const text = el.value !== undefined ? el.value : el.textContent;
+  navigator.clipboard.writeText(text).then(function () {
+    const original = btn.textContent;
+    btn.textContent = 'copied';
+    setTimeout(function () { btn.textContent = original; }, 1200);
+  }).catch(function () {});
+});
+
+
+
+const TIFF_TYPE_SIZE = { 1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 6: 1, 7: 1, 8: 2, 9: 4, 10: 8, 11: 4, 12: 8 };
+
+function findExifSegment(bytes, view) {
+  if (view.getUint16(0) !== 0xFFD8) return null;
+  let offset = 2;
+  while (offset + 4 <= bytes.length) {
+    if (bytes[offset] !== 0xFF) break;
+    const marker = bytes[offset + 1];
+    if (marker === 0xD8 || marker === 0xD9 || marker === 0x01 || (marker >= 0xD0 && marker <= 0xD7)) {
+      offset += 2;
+      continue;
+    }
+    if (marker === 0xDA) break; // start of scan — stop looking
+    const segLen = view.getUint16(offset + 2, false);
+    if (marker === 0xE1 && offset + 10 <= bytes.length) {
+      const isExifSig = bytes[offset+4] === 0x45 && bytes[offset+5] === 0x78 && bytes[offset+6] === 0x69 &&
+                         bytes[offset+7] === 0x66 && bytes[offset+8] === 0x00 && bytes[offset+9] === 0x00;
+      if (isExifSig) {
+        return { segmentStart: offset, segmentTotalLength: 2 + segLen, tiffStart: offset + 10 };
+      }
+    }
+    offset += 2 + segLen;
+  }
+  return null;
+}
+
+function readIFD(view, tiffStart, ifdOffset, le) {
+  const numEntries = view.getUint16(tiffStart + ifdOffset, le);
+  const entries = [];
+  for (let i = 0; i < numEntries; i++) {
+    const eo = tiffStart + ifdOffset + 2 + i * 12;
+    const tag = view.getUint16(eo, le);
+    const type = view.getUint16(eo + 2, le);
+    const count = view.getUint32(eo + 4, le);
+    const typeSize = TIFF_TYPE_SIZE[type] || 1;
+    const totalSize = typeSize * count;
+    const valueOffset = totalSize > 4 ? (tiffStart + view.getUint32(eo + 8, le)) : (eo + 8);
+    entries.push({ tag, type, count, valueOffset });
+  }
+  const nextOffset = view.getUint32(tiffStart + ifdOffset + 2 + numEntries * 12, le);
+  return { entries, nextOffset };
+}
+
+function readValue(view, type, count, valueOffset, le) {
+  const safeCount = Math.max(0, count);
+  switch (type) {
+    case 2: { // ASCII
+      let s = '';
+      for (let i = 0; i < safeCount - 1; i++) {
+        const c = view.getUint8(valueOffset + i);
+        if (c === 0) break;
+        s += String.fromCharCode(c);
+      }
+      return s;
+    }
+    case 1: case 7: { // BYTE / UNDEFINED
+      const arr = [];
+      for (let i = 0; i < safeCount; i++) arr.push(view.getUint8(valueOffset + i));
+      return safeCount === 1 ? arr[0] : arr;
+    }
+    case 3: { // SHORT
+      const arr = [];
+      for (let i = 0; i < safeCount; i++) arr.push(view.getUint16(valueOffset + i * 2, le));
+      return safeCount === 1 ? arr[0] : arr;
+    }
+    case 4: { // LONG
+      const arr = [];
+      for (let i = 0; i < safeCount; i++) arr.push(view.getUint32(valueOffset + i * 4, le));
+      return safeCount === 1 ? arr[0] : arr;
+    }
+    case 5: { // RATIONAL
+      const arr = [];
+      for (let i = 0; i < safeCount; i++) {
+        arr.push([view.getUint32(valueOffset + i * 8, le), view.getUint32(valueOffset + i * 8 + 4, le)]);
+      }
+      return safeCount === 1 ? arr[0] : arr;
+    }
+    case 9: { // SLONG
+      const arr = [];
+      for (let i = 0; i < safeCount; i++) arr.push(view.getInt32(valueOffset + i * 4, le));
+      return safeCount === 1 ? arr[0] : arr;
+    }
+    case 10: { // SRATIONAL
+      const arr = [];
+      for (let i = 0; i < safeCount; i++) {
+        arr.push([view.getInt32(valueOffset + i * 8, le), view.getInt32(valueOffset + i * 8 + 4, le)]);
+      }
+      return safeCount === 1 ? arr[0] : arr;
+    }
+    default:
+      return null;
+  }
+}
+
+function tagMap(view, tiffStart, ifdOffset, le) {
+  const { entries } = readIFD(view, tiffStart, ifdOffset, le);
+  const map = new Map();
+  for (const e of entries) map.set(e.tag, readValue(view, e.type, e.count, e.valueOffset, le));
+  return map;
+}
+
+function ratToFloat(r) { return r && r[1] ? r[0] / r[1] : 0; }
+function dmsToDecimal(dms) {
+  if (!Array.isArray(dms) || dms.length !== 3) return null;
+  return ratToFloat(dms[0]) + ratToFloat(dms[1]) / 60 + ratToFloat(dms[2]) / 3600;
+}
+
+const ORIENTATIONS = { 1: 'Normal', 2: 'Flipped horizontally', 3: 'Rotated 180°', 4: 'Flipped vertically', 5: 'Rotated 90° CW + flipped', 6: 'Rotated 90° CW', 7: 'Rotated 90° CCW + flipped', 8: 'Rotated 90° CCW' };
+
+function addRow(tbody, label, value) {
+  const tr = document.createElement('tr');
+  const td1 = document.createElement('td'); td1.textContent = label; td1.style.color = 'var(--text-dim)';
+  const td2 = document.createElement('td'); td2.textContent = value; td2.className = 'mono';
+  tr.appendChild(td1); tr.appendChild(td2);
+  tbody.appendChild(tr);
+}
+
+function stripExifBytes(bytes, segStart, segLen) {
+  const out = new Uint8Array(bytes.length - segLen);
+  out.set(bytes.subarray(0, segStart), 0);
+  out.set(bytes.subarray(segStart + segLen), segStart);
+  return out;
+}
+
+function resetUI() {
+  document.getElementById('ex-error').classList.remove('show');
+  ['ex-tags-card', 'ex-gps-card', 'ex-none-card', 'ex-strip-card'].forEach(id => document.getElementById(id).style.display = 'none');
+  document.getElementById('ex-fileinfo-wrap').style.display = 'none';
+}
+
+function handleFile(file) {
+  resetUI();
+  const err = document.getElementById('ex-error');
+  const reader = new FileReader();
+  reader.onload = function () {
+    const buf = reader.result;
+    const bytes = new Uint8Array(buf);
+    const view = new DataView(buf);
+
+    const fiBody = document.getElementById('ex-fileinfo-body');
+    fiBody.innerHTML = '';
+    addRow(fiBody, 'Filename', file.name);
+    addRow(fiBody, 'Size', (file.size / 1024).toFixed(1) + ' KB');
+    document.getElementById('ex-fileinfo-wrap').style.display = 'block';
+
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      addRow(fiBody, 'Dimensions', img.naturalWidth + ' × ' + img.naturalHeight + ' px');
+      URL.revokeObjectURL(objectUrl);
+    };
+    img.src = objectUrl;
+
+    if (view.getUint16(0) !== 0xFFD8) {
+      err.textContent = 'This does not look like a JPEG file (missing SOI marker).';
+      err.classList.add('show');
+      return;
+    }
+
+    const seg = findExifSegment(bytes, view);
+    if (!seg) {
+      document.getElementById('ex-none-card').style.display = 'flex';
+      return;
+    }
+
+    const { tiffStart } = seg;
+    const b0 = bytes[tiffStart], b1 = bytes[tiffStart + 1];
+    const le = (b0 === 0x49 && b1 === 0x49); // 'II' = little-endian, 'MM' = big-endian
+    const ifd0Offset = view.getUint32(tiffStart + 4, le);
+    const ifd0 = tagMap(view, tiffStart, ifd0Offset, le);
+
+    const TAGS_CARD_ROWS = [];
+    if (ifd0.has(0x010F)) TAGS_CARD_ROWS.push(['Make', ifd0.get(0x010F)]);
+    if (ifd0.has(0x0110)) TAGS_CARD_ROWS.push(['Model', ifd0.get(0x0110)]);
+    if (ifd0.has(0x0131)) TAGS_CARD_ROWS.push(['Software', ifd0.get(0x0131)]);
+    if (ifd0.has(0x0132)) TAGS_CARD_ROWS.push(['Modified date', ifd0.get(0x0132)]);
+    if (ifd0.has(0x0112)) { const o = ifd0.get(0x0112); TAGS_CARD_ROWS.push(['Orientation', o + '  (' + (ORIENTATIONS[o] || 'unknown') + ')']); }
+
+    let exifIfd = null;
+    if (ifd0.has(0x8769)) exifIfd = tagMap(view, tiffStart, ifd0.get(0x8769), le);
+    if (exifIfd) {
+      if (exifIfd.has(0x9003)) TAGS_CARD_ROWS.push(['Date taken', exifIfd.get(0x9003)]);
+      if (exifIfd.has(0xA434)) TAGS_CARD_ROWS.push(['Lens model', exifIfd.get(0xA434)]);
+      if (exifIfd.has(0x8827)) TAGS_CARD_ROWS.push(['ISO', String(exifIfd.get(0x8827))]);
+      if (exifIfd.has(0x829D)) TAGS_CARD_ROWS.push(['Aperture', 'f/' + ratToFloat(exifIfd.get(0x829D)).toFixed(1)]);
+      if (exifIfd.has(0x829A)) {
+        const et = ratToFloat(exifIfd.get(0x829A));
+        TAGS_CARD_ROWS.push(['Exposure time', et < 1 ? '1/' + Math.round(1 / et) + ' s' : et + ' s']);
+      }
+      if (exifIfd.has(0xA002)) TAGS_CARD_ROWS.push(['Pixel width', String(exifIfd.get(0xA002))]);
+      if (exifIfd.has(0xA003)) TAGS_CARD_ROWS.push(['Pixel height', String(exifIfd.get(0xA003))]);
+    }
+
+    const tagsCard = document.getElementById('ex-tags-card');
+    const tagsBody = document.getElementById('ex-tags-body');
+    tagsBody.innerHTML = '';
+    TAGS_CARD_ROWS.forEach(([k, v]) => addRow(tagsBody, k, v));
+    tagsCard.style.display = TAGS_CARD_ROWS.length ? 'flex' : 'none';
+
+    let gpsIfd = null;
+    if (ifd0.has(0x8825)) gpsIfd = tagMap(view, tiffStart, ifd0.get(0x8825), le);
+    if (gpsIfd && gpsIfd.has(2) && gpsIfd.has(4)) {
+      const latDms = gpsIfd.get(2), lonDms = gpsIfd.get(4);
+      const latRef = gpsIfd.get(1) || 'N';
+      const lonRef = gpsIfd.get(3) || 'E';
+      let lat = dmsToDecimal(latDms);
+      let lon = dmsToDecimal(lonDms);
+      if (latRef === 'S') lat = -lat;
+      if (lonRef === 'W') lon = -lon;
+      const gpsBody = document.getElementById('ex-gps-body');
+      gpsBody.innerHTML = '';
+      addRow(gpsBody, 'Latitude', Math.abs(lat).toFixed(6) + '° ' + latRef + '  (' + lat.toFixed(6) + ')');
+      addRow(gpsBody, 'Longitude', Math.abs(lon).toFixed(6) + '° ' + lonRef + '  (' + lon.toFixed(6) + ')');
+      if (gpsIfd.has(6)) {
+        const alt = ratToFloat(gpsIfd.get(6));
+        const altRef = gpsIfd.get(5);
+        addRow(gpsBody, 'Altitude', alt.toFixed(1) + ' m' + (altRef === 1 ? ' below sea level' : ''));
+      }
+      document.getElementById('ex-gps-card').style.display = 'flex';
+      document.getElementById('ex-map-link').href = 'https://www.openstreetmap.org/?mlat=' + lat + '&mlon=' + lon + '#map=16/' + lat + '/' + lon;
+    }
+
+    const stripLink = document.getElementById('ex-strip-link');
+    const stripped = stripExifBytes(bytes, seg.segmentStart, seg.segmentTotalLength);
+    const blob = new Blob([stripped], { type: 'image/jpeg' });
+    stripLink.href = URL.createObjectURL(blob);
+    document.getElementById('ex-strip-card').style.display = 'flex';
+  };
+  reader.onerror = function () {
+    err.textContent = 'Could not read this file.';
+    err.classList.add('show');
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+document.getElementById('ex-file').addEventListener('change', function (e) {
+  if (e.target.files && e.target.files[0]) handleFile(e.target.files[0]);
+});
+
+</script>
+</body>
+</html>
