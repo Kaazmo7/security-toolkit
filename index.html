@@ -1,0 +1,537 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>hashkit</title>
+<meta name="description" content="Live MD5/SHA-1/SHA-256/SHA-384/SHA-512 digests plus Base64/hex/URL encode and decode, entirely client-side.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0b0c12;
+  --surface: #12141d;
+  --surface-2: #181b26;
+  --border: #262b3a;
+  --border-soft: #1c2030;
+  --text: #e7e9f2;
+  --text-muted: #9096ab;
+  --text-dim: #5b6178;
+  --accent: #a78bfa;
+  --accent-soft: rgba(167,139,250, 0.14);
+  --accent-border: rgba(167,139,250, 0.35);
+  --good: #4ade80;
+  --warn: #fbbf24;
+  --bad: #fb7185;
+  --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --sans: 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--text);
+}
+
+body {
+  font-family: var(--sans);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 48px 20px 32px;
+  line-height: 1.55;
+}
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 800px 500px at 15% -10%, var(--accent-soft), transparent 60%),
+    radial-gradient(ellipse 600px 400px at 100% 10%, rgba(255,255,255,0.02), transparent 60%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.wrap {
+  width: 100%;
+  max-width: 760px;
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+header.page-head {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--border-soft);
+}
+
+.kicker {
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+
+.kicker a { color: var(--text-dim); text-decoration: none; border-bottom: 1px dotted var(--text-dim); }
+.kicker a:hover { color: var(--accent); border-color: var(--accent); }
+
+h1 {
+  font-family: var(--mono);
+  font-size: clamp(28px, 5vw, 36px);
+  font-weight: 700;
+  margin: 0;
+  color: var(--text);
+  text-wrap: balance;
+}
+
+h1 .bracket { color: var(--accent); }
+
+.tagline {
+  font-size: 15px;
+  color: var(--text-muted);
+  max-width: 62ch;
+  text-wrap: balance;
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.card h2 {
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.card h2::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  flex: none;
+}
+
+label {
+  font-size: 13px;
+  color: var(--text-muted);
+  display: block;
+  margin-bottom: 6px;
+}
+
+input[type="text"], input[type="password"], input[type="number"], textarea, select {
+  width: 100%;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 14px;
+  padding: 10px 12px;
+  outline: none;
+  transition: border-color .15s ease;
+}
+
+textarea { resize: vertical; min-height: 90px; }
+
+input:focus, textarea:focus, select:focus, button:focus-visible {
+  border-color: var(--accent);
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.row { display: flex; gap: 12px; flex-wrap: wrap; }
+.row > * { flex: 1; min-width: 140px; }
+
+button {
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  color: var(--accent);
+  padding: 9px 14px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background .15s ease, transform .1s ease;
+}
+
+button:hover { background: var(--accent-border); }
+button:active { transform: scale(0.98); }
+
+button.ghost {
+  background: transparent;
+  border-color: var(--border);
+  color: var(--text-muted);
+}
+button.ghost:hover { border-color: var(--text-muted); color: var(--text); background: var(--surface-2); }
+
+.output-field {
+  position: relative;
+}
+
+.output-field .copy-btn {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  padding: 4px 10px;
+  font-size: 11px;
+}
+
+.mono-out {
+  font-family: var(--mono);
+  font-size: 13px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px 14px;
+  word-break: break-all;
+  white-space: pre-wrap;
+  color: var(--text);
+  min-height: 20px;
+}
+
+.field-label-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.field-label-row label { margin-bottom: 0; }
+
+.hash-row { display: flex; flex-direction: column; gap: 4px; }
+.hash-row .algo { font-family: var(--mono); font-size: 11px; letter-spacing: 0.08em; color: var(--text-dim); text-transform: uppercase; }
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--mono);
+  font-size: 12px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+}
+
+.pill.good { color: var(--good); border-color: rgba(74,222,128,0.35); background: rgba(74,222,128,0.08); }
+.pill.warn { color: var(--warn); border-color: rgba(251,191,36,0.35); background: rgba(251,191,36,0.08); }
+.pill.bad { color: var(--bad); border-color: rgba(251,113,133,0.35); background: rgba(251,113,133,0.08); }
+
+.banner {
+  border-radius: 8px;
+  padding: 10px 14px;
+  font-size: 13px;
+  border: 1px solid var(--border);
+  display: none;
+}
+.banner.show { display: block; }
+.banner.warn { background: rgba(251,191,36,0.08); border-color: rgba(251,191,36,0.35); color: var(--warn); }
+.banner.bad { background: rgba(251,113,133,0.08); border-color: rgba(251,113,133,0.35); color: var(--bad); }
+
+table { border-collapse: collapse; width: 100%; font-family: var(--mono); font-size: 13px; }
+th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--border-soft); }
+th { color: var(--text-dim); font-weight: 500; text-transform: uppercase; font-size: 11px; letter-spacing: .06em; }
+tbody tr:hover { background: var(--surface-2); }
+
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 560px) { .grid-2 { grid-template-columns: 1fr; } }
+
+.slider-row { display: flex; align-items: center; gap: 12px; }
+.slider-row input[type="range"] { flex: 1; accent-color: var(--accent); }
+.slider-val { font-family: var(--mono); color: var(--accent); min-width: 2.5em; text-align: right; }
+
+.bar {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  overflow: hidden;
+  border: 1px solid var(--border);
+}
+.bar-fill { height: 100%; border-radius: 999px; transition: width .2s ease, background .2s ease; }
+
+.overflow-x { overflow-x: auto; }
+
+.mono { font-family: var(--mono); }
+
+.copy-inline {
+  background: none;
+  border: none;
+  color: var(--text-dim);
+  cursor: pointer;
+  font-family: var(--mono);
+  font-size: 11px;
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+.copy-inline:hover { color: var(--accent); background: var(--surface-2); }
+
+footer.page-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 4px;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--text-dim);
+  padding-top: 12px;
+  text-align: center;
+}
+footer.page-foot a { color: var(--text-muted); text-decoration: none; }
+footer.page-foot a:hover { color: var(--accent); }
+footer.page-foot .dot { color: var(--border); margin: 0 2px; }
+footer.page-foot .home { color: var(--accent); }
+
+.hint { font-size: 12px; color: var(--text-dim); }
+
+::selection { background: var(--accent-soft); color: var(--text); }
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="page-head">
+    <div class="kicker">part of a small toolkit &middot; <a href="https://m4tthew.org">m4tthew.org</a></div>
+    <h1><span class="bracket">&gt;</span> hashkit</h1>
+    <p class="tagline">Hash digests & encode/decode</p>
+  </header>
+
+  
+<div class="card">
+  <h2>Input</h2>
+  <label for="hk-input">Text</label>
+  <textarea id="hk-input" spellcheck="false">hello world</textarea>
+</div>
+<div class="card">
+  <h2>Digests</h2>
+  <div style="display:flex; flex-direction:column; gap:12px;">
+    <div class="hash-row"><span class="algo">MD5</span>
+      <div class="output-field"><div class="mono-out" id="hk-md5"></div><button class="copy-inline" data-copy-target="hk-md5">copy</button></div></div>
+    <div class="hash-row"><span class="algo">SHA-1</span>
+      <div class="output-field"><div class="mono-out" id="hk-sha1"></div><button class="copy-inline" data-copy-target="hk-sha1">copy</button></div></div>
+    <div class="hash-row"><span class="algo">SHA-256</span>
+      <div class="output-field"><div class="mono-out" id="hk-sha256"></div><button class="copy-inline" data-copy-target="hk-sha256">copy</button></div></div>
+    <div class="hash-row"><span class="algo">SHA-384</span>
+      <div class="output-field"><div class="mono-out" id="hk-sha384"></div><button class="copy-inline" data-copy-target="hk-sha384">copy</button></div></div>
+    <div class="hash-row"><span class="algo">SHA-512</span>
+      <div class="output-field"><div class="mono-out" id="hk-sha512"></div><button class="copy-inline" data-copy-target="hk-sha512">copy</button></div></div>
+  </div>
+</div>
+<div class="card">
+  <h2>Encode</h2>
+  <div class="grid-2">
+    <div><label>Base64</label><div class="output-field"><div class="mono-out" id="hk-b64"></div><button class="copy-inline" data-copy-target="hk-b64">copy</button></div></div>
+    <div><label>Hex</label><div class="output-field"><div class="mono-out" id="hk-hex"></div><button class="copy-inline" data-copy-target="hk-hex">copy</button></div></div>
+    <div><label>URL</label><div class="output-field"><div class="mono-out" id="hk-url"></div><button class="copy-inline" data-copy-target="hk-url">copy</button></div></div>
+    <div><label>Binary (first 8 bytes)</label><div class="output-field"><div class="mono-out" id="hk-bin"></div><button class="copy-inline" data-copy-target="hk-bin">copy</button></div></div>
+  </div>
+</div>
+<div class="card">
+  <h2>Decode</h2>
+  <div class="row">
+    <div style="flex:2;"><label for="hk-decode-input">Encoded text</label><textarea id="hk-decode-input" placeholder="Paste base64 / hex / URL-encoded text" spellcheck="false"></textarea></div>
+    <div style="flex:1;"><label for="hk-decode-fmt">Format</label>
+      <select id="hk-decode-fmt">
+        <option value="base64">Base64</option>
+        <option value="hex">Hex</option>
+        <option value="url">URL</option>
+      </select>
+    </div>
+  </div>
+  <div class="output-field"><div class="mono-out" id="hk-decode-out"></div><button class="copy-inline" data-copy-target="hk-decode-out">copy</button></div>
+  <div id="hk-decode-err" class="banner bad"></div>
+</div>
+
+
+  <footer class="page-foot">
+    <a href="https://github.com/Kaazmo7/cidr-calc">cidr-calc</a><span class="dot">&middot;</span><a href="https://github.com/Kaazmo7/jwt-inspector">jwt-inspector</a><span class="dot">&middot;</span><a href="https://github.com/Kaazmo7/cipher-toolkit">cipher-toolkit</a><span class="dot">&middot;</span><a href="https://github.com/Kaazmo7/passphrase-lab">passphrase-lab</a>
+    <span class="dot">&middot;</span>
+    <a class="home" href="https://m4tthew.org">m4tthew.org</a>
+  </footer>
+</div>
+<script>
+
+function bytesToBase64(bytes) {
+  let binary = '';
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+  }
+  return btoa(binary);
+}
+function base64ToBytes(b64) {
+  const binary = atob(b64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return bytes;
+}
+document.addEventListener('click', function (e) {
+  const btn = e.target.closest('[data-copy-target]');
+  if (!btn) return;
+  const el = document.getElementById(btn.getAttribute('data-copy-target'));
+  if (!el) return;
+  const text = el.value !== undefined ? el.value : el.textContent;
+  navigator.clipboard.writeText(text).then(function () {
+    const original = btn.textContent;
+    btn.textContent = 'copied';
+    setTimeout(function () { btn.textContent = original; }, 1200);
+  }).catch(function () {});
+});
+
+// MD5 implementation (RFC 1321). K constants computed from floor(abs(sin(i+1)) * 2^32).
+const MD5_K = [
+  0xd76aa478,0xe8c7b756,0x242070db,0xc1bdceee,0xf57c0faf,0x4787c62a,0xa8304613,0xfd469501,
+  0x698098d8,0x8b44f7af,0xffff5bb1,0x895cd7be,0x6b901122,0xfd987193,0xa679438e,0x49b40821,
+  0xf61e2562,0xc040b340,0x265e5a51,0xe9b6c7aa,0xd62f105d,0x02441453,0xd8a1e681,0xe7d3fbc8,
+  0x21e1cde6,0xc33707d6,0xf4d50d87,0x455a14ed,0xa9e3e905,0xfcefa3f8,0x676f02d9,0x8d2a4c8a,
+  0xfffa3942,0x8771f681,0x6d9d6122,0xfde5380c,0xa4beea44,0x4bdecfa9,0xf6bb4b60,0xbebfbc70,
+  0x289b7ec6,0xeaa127fa,0xd4ef3085,0x04881d05,0xd9d4d039,0xe6db99e5,0x1fa27cf8,0xc4ac5665,
+  0xf4292244,0x432aff97,0xab9423a7,0xfc93a039,0x655b59c3,0x8f0ccc92,0xffeff47d,0x85845dd1,
+  0x6fa87e4f,0xfe2ce6e0,0xa3014314,0x4e0811a1,0xf7537e82,0xbd3af235,0x2ad7d2bb,0xeb86d391
+];
+const MD5_S = [
+  7,12,17,22, 7,12,17,22, 7,12,17,22, 7,12,17,22,
+  5, 9,14,20, 5, 9,14,20, 5, 9,14,20, 5, 9,14,20,
+  4,11,16,23, 4,11,16,23, 4,11,16,23, 4,11,16,23,
+  6,10,15,21, 6,10,15,21, 6,10,15,21, 6,10,15,21
+];
+
+function md5RotL(x, c) { return (x << c) | (x >>> (32 - c)); }
+
+function md5(bytes) {
+  // bytes: Uint8Array of the message
+  const origLenBits = bytes.length * 8;
+  let msg = Array.from(bytes);
+  msg.push(0x80);
+  while (msg.length % 64 !== 56) msg.push(0);
+  // append length as 64-bit little-endian (we only use the low 32 bits realistically)
+  const lenLow = origLenBits >>> 0;
+  const lenHigh = Math.floor(origLenBits / 0x100000000) >>> 0;
+  for (let i = 0; i < 4; i++) msg.push((lenLow >>> (8 * i)) & 0xff);
+  for (let i = 0; i < 4; i++) msg.push((lenHigh >>> (8 * i)) & 0xff);
+
+  let a0 = 0x67452301, b0 = 0xefcdab89, c0 = 0x98badcfe, d0 = 0x10325476;
+
+  for (let chunkStart = 0; chunkStart < msg.length; chunkStart += 64) {
+    const M = new Array(16);
+    for (let j = 0; j < 16; j++) {
+      const o = chunkStart + j * 4;
+      M[j] = (msg[o] | (msg[o+1] << 8) | (msg[o+2] << 16) | (msg[o+3] << 24)) >>> 0;
+    }
+    let A = a0, B = b0, C = c0, D = d0;
+    for (let i = 0; i < 64; i++) {
+      let F, g;
+      if (i < 16) { F = (B & C) | (~B & D); g = i; }
+      else if (i < 32) { F = (D & B) | (~D & C); g = (5 * i + 1) % 16; }
+      else if (i < 48) { F = B ^ C ^ D; g = (3 * i + 5) % 16; }
+      else { F = C ^ (B | ~D); g = (7 * i) % 16; }
+      F = (F + A + MD5_K[i] + M[g]) >>> 0;
+      A = D; D = C; C = B;
+      B = (B + md5RotL(F, MD5_S[i])) >>> 0;
+    }
+    a0 = (a0 + A) >>> 0; b0 = (b0 + B) >>> 0; c0 = (c0 + C) >>> 0; d0 = (d0 + D) >>> 0;
+  }
+
+  function toHexLE(n) {
+    let out = '';
+    for (let i = 0; i < 4; i++) out += ((n >>> (8 * i)) & 0xff).toString(16).padStart(2, '0');
+    return out;
+  }
+  return toHexLE(a0) + toHexLE(b0) + toHexLE(c0) + toHexLE(d0);
+}
+
+function md5Hex(str) {
+  const bytes = new TextEncoder().encode(str);
+  return md5(bytes);
+}
+
+
+
+
+async function shaDigest(algo, text) {
+  const buf = await crypto.subtle.digest(algo, new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+async function updateHashes() {
+  const text = document.getElementById('hk-input').value;
+  document.getElementById('hk-md5').textContent = md5Hex(text);
+  document.getElementById('hk-sha1').textContent = await shaDigest('SHA-1', text);
+  document.getElementById('hk-sha256').textContent = await shaDigest('SHA-256', text);
+  document.getElementById('hk-sha384').textContent = await shaDigest('SHA-384', text);
+  document.getElementById('hk-sha512').textContent = await shaDigest('SHA-512', text);
+}
+function updateEncodings() {
+  const text = document.getElementById('hk-input').value;
+  const bytes = new TextEncoder().encode(text);
+  document.getElementById('hk-b64').textContent = bytesToBase64(bytes);
+  document.getElementById('hk-hex').textContent = Array.from(bytes).map(b => b.toString(16).padStart(2, '0')).join('');
+  document.getElementById('hk-url').textContent = encodeURIComponent(text);
+  const bin = Array.from(bytes).slice(0, 8).map(b => b.toString(2).padStart(8, '0')).join(' ');
+  document.getElementById('hk-bin').textContent = bin + (bytes.length > 8 ? ' …' : '');
+}
+function decodeText() {
+  const input = document.getElementById('hk-decode-input').value;
+  const fmt = document.getElementById('hk-decode-fmt').value;
+  const err = document.getElementById('hk-decode-err');
+  const out = document.getElementById('hk-decode-out');
+  try {
+    let result;
+    if (fmt === 'base64') {
+      result = new TextDecoder().decode(base64ToBytes(input.trim()));
+    } else if (fmt === 'hex') {
+      const clean = input.trim().replace(/\s+/g, '');
+      if (!/^[0-9a-fA-F]*$/.test(clean) || clean.length % 2 !== 0) throw new Error('bad hex');
+      const bytes = new Uint8Array(clean.length / 2);
+      for (let i = 0; i < bytes.length; i++) bytes[i] = parseInt(clean.substr(i * 2, 2), 16);
+      result = new TextDecoder().decode(bytes);
+    } else {
+      result = decodeURIComponent(input);
+    }
+    out.textContent = result;
+    err.classList.remove('show');
+  } catch (e) {
+    err.textContent = 'Could not decode as ' + fmt.toUpperCase() + '.';
+    err.classList.add('show');
+    out.textContent = '';
+  }
+}
+document.getElementById('hk-input').addEventListener('input', () => { updateHashes(); updateEncodings(); });
+document.getElementById('hk-decode-input').addEventListener('input', decodeText);
+document.getElementById('hk-decode-fmt').addEventListener('change', decodeText);
+updateHashes();
+updateEncodings();
+
+</script>
+</body>
+</html>
