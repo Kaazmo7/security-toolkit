@@ -1,3 +1,99 @@
-<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Wordlist Builder</title><style>body{max-width:1000px;margin:32px auto;padding:0 18px;background:#0b1018;color:#e6edf6;font:16px system-ui}section{background:#121b28;border:1px solid #26364a;border-radius:10px;padding:18px;margin:16px 0}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}textarea,input,select,button{background:#080d14;color:#e6edf6;border:1px solid #26364a;border-radius:6px;padding:9px}textarea{width:100%;min-height:130px;font:14px monospace}button{background:#16415a;border-color:#3385ad}pre{max-height:300px;overflow:auto;white-space:pre-wrap;color:#bcecff}p{color:#96a7ba}</style><h1>Wordlist Builder</h1><p>Generate constrained candidate lists for authorized password-recovery labs. Use only data you are permitted to test; output is capped at 50,000 candidates.</p><section><label>Seed words or hints — one per line / comma-separated</label><textarea id=seeds placeholder="project\nfalcon\n2026"></textarea><div class=grid><label>Separators<input id=sep value="-_."></label><label>Number range<input id=nums value="0-99"></label><label>Years<input id=years value="2024,2025,2026"></label><label>Max words per candidate<select id=max><option value=1>1</option><option value=2 selected>2</option></select></label></div><label><input id=leet type=checkbox checked> Include common leetspeak variants</label> <label><input id=cases type=checkbox checked> Include case variants</label><br><button id=go>Generate</button> <button id=download disabled>Download .txt</button><p id=s></p></section><section><h2>Preview</h2><pre id=o></pre></section><script>
-const $=x=>document.getElementById(x);let out=[];const CAP=50000;function parseRange(s){let m=s.match(/^\s*(\d+)\s*-\s*(\d+)\s*$/);return m?Array.from({length:Math.min(1000,+m[2]-+m[1]+1)},(_,i)=>String(+m[1]+i)):s.split(',').map(x=>x.trim()).filter(Boolean)}function forms(s){let a=[s];if($('cases').checked)a.push(s.toLowerCase(),s.toUpperCase(),s.charAt(0).toUpperCase()+s.slice(1).toLowerCase());if($('leet').checked)a.push(s.replace(/[aAeEiIoOsStT]/g,c=>({a:'4',e:'3',i:'1',o:'0',s:'5',t:'7'}[c.toLowerCase()]||c)));return [...new Set(a.filter(Boolean))]}function add(x,set){if(set.size<CAP&&x.length>=4&&x.length<=64)set.add(x)}function generate(){let seeds=[...new Set($('seeds').value.split(/[\n,]+/).map(x=>x.trim()).filter(Boolean))],base=[...new Set(seeds.flatMap(forms))],nums=parseRange($('nums').value),years=$('years').value.split(',').map(x=>x.trim()).filter(Boolean),seps=[...$('sep').value,''],set=new Set;for(const w of base){add(w,set);for(const n of [...nums,...years]){add(w+n,set);add(n+w,set);for(const p of seps)add(w+p+n,set)}}if(+$('max').value>1)for(const a of base)for(const b of base){if(a===b)continue;for(const p of seps){add(a+p+b,set);for(const n of [...nums,...years])add(a+p+b+p+n,set)}}out=[...set];$('s').textContent=`Generated ${out.length.toLocaleString()} candidate(s) (cap: ${CAP.toLocaleString()}).`; $('o').textContent=out.slice(0,1000).join('\n')+(out.length>1000?'\n…preview truncated; download contains all candidates.':'');$('download').disabled=!out.length}$('go').onclick=generate;$('download').onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([out.join('\n')+'\n'],{type:'text/plain'}));a.download='authorized-wordlist.txt';a.click()};
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Wordlist Builder</title>
+  <style>
+    :root{color-scheme:dark;--bg:#07111f;--panel:#101d30;--line:#29405e;--text:#e7f0ff;--muted:#9cb0ca;--accent:#54d6a0}
+    *{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at top,#142b48,#07111f 55%);color:var(--text);font:15px/1.45 system-ui,Segoe UI,sans-serif}
+    main{max-width:1000px;margin:auto;padding:32px 18px 56px}h1{margin:0 0 6px;color:var(--accent)}p,.hint{color:var(--muted)}section{background:rgba(16,29,48,.94);border:1px solid var(--line);border-radius:14px;padding:18px;margin-top:16px}
+    label{display:block;font-weight:700;margin:12px 0 6px}textarea,input,select{width:100%;background:#07111f;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:10px;font:inherit}textarea{min-height:105px;resize:vertical}
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:12px}.checks{display:flex;gap:16px;flex-wrap:wrap;margin:16px 0}.checks label{font-weight:500;margin:0}.checks input{width:auto;margin-right:6px}
+    button{background:var(--accent);color:#062014;border:0;border-radius:8px;padding:10px 14px;font-weight:800;cursor:pointer;margin:4px 7px 4px 0}button:disabled{opacity:.45;cursor:not-allowed}pre{white-space:pre-wrap;word-break:break-word;background:#06101d;border:1px solid var(--line);padding:14px;border-radius:8px;max-height:430px;overflow:auto}.note{border-left:3px solid var(--accent);padding-left:10px}
+  </style>
+</head>
+<body>
+<main>
+  <h1>Wordlist Builder</h1>
+  <p>Build focused candidate lists for authorized recovery and NCL-style lab exercises. Everything is processed locally in your browser; generation is capped at 50,000 entries.</p>
+  <section>
+    <label for="seeds">Seed words</label>
+    <textarea id="seeds" placeholder="project&#10;falcon&#10;acme"></textarea>
+    <label for="seedfile">Import seed files</label>
+    <input id="seedfile" type="file" multiple accept=".txt,text/plain,.lst,.csv">
+    <div class="grid">
+      <div><label for="preset">Template</label><select id="preset"><option value="none">No template</option><option value="org">Organization / event</option><option value="person">Person / alias</option><option value="wifi">Wi-Fi / device label</option></select></div>
+      <div><label for="seps">Separators</label><input id="seps" value=",-,_,."></div>
+      <div><label for="nums">Number range</label><input id="nums" value="0-25"></div>
+      <div><label for="years">Years</label><input id="years" value="2024-2027"></div>
+      <div><label for="dates">Date tokens</label><input id="dates" value="0101,1231"></div>
+      <div><label for="limit">Maximum output</label><select id="limit"><option>5000</option><option selected>20000</option><option>50000</option></select></div>
+    </div>
+    <label for="patterns">Custom patterns</label>
+    <textarea id="patterns" placeholder="{word}{year}&#10;{word}{sep}{word2}{num}&#10;{word}{date}"></textarea>
+    <p class="hint">Supported tokens: <code>{word}</code>, <code>{word2}</code>, <code>{num}</code>, <code>{year}</code>, <code>{date}</code>, <code>{sep}</code>.</p>
+    <label for="masks">Hashcat masks (one per line)</label>
+    <textarea id="masks" placeholder="?u?l?l?l?d?d&#10;?l?l?l?l?d?d?d?d"></textarea>
+    <div class="checks">
+      <label><input id="leet" type="checkbox" checked> Leetspeak variants</label>
+      <label><input id="cases" type="checkbox" checked> Case variants</label>
+      <label><input id="walks" type="checkbox"> Common keyboard walks</label>
+    </div>
+    <button id="go">Generate candidates</button>
+    <button id="download" disabled>Download wordlist.txt</button>
+    <button id="rules" disabled>Download rules.rule</button>
+    <button id="maskdownload" disabled>Download masks.hcmask</button>
+    <p id="status" class="note">Add seeds or import one or more text files to begin.</p>
+  </section>
+  <section><strong>Preview</strong><pre id="out">No candidates generated.</pre></section>
+  <section class="hint"><strong>Terminal use</strong><br>Use the downloaded list only against systems and hashes you are explicitly authorized to test. Typical local-lab commands are <code>hashcat -a 0 -m &lt;mode&gt; hashes.txt wordlist.txt</code> or <code>john --wordlist=wordlist.txt hashes.txt</code>. The optional <code>rules.rule</code> and <code>masks.hcmask</code> exports are compatible with Hashcat workflows.</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const CAP=50000, walks=['qwerty','asdf','zxcv','12345','123456','password','letmein'];
+let output=[], imported=[];
+const lines=s=>s.split(/\r?\n|,/).map(x=>x.trim()).filter(Boolean);
+function range(s){const m=s.trim().match(/^(\d+)\s*-\s*(\d+)$/);if(!m)return lines(s);let[a,b]=m.slice(1).map(Number);if(b<a||b-a>1000)return[];return Array.from({length:b-a+1},(_,i)=>String(a+i));}
+function variants(word){
+  const set=new Set([word]);
+  if($('cases').checked){set.add(word.toLowerCase());set.add(word.toUpperCase());set.add(word.charAt(0).toUpperCase()+word.slice(1).toLowerCase());}
+  if($('leet').checked){set.add(word.replace(/[aAeEiIoOsStT]/g,c=>({a:'4',A:'4',e:'3',E:'3',i:'1',I:'1',o:'0',O:'0',s:'5',S:'5',t:'7',T:'7'}[c])));}
+  return [...set].filter(x=>x.length>=3&&x.length<=64);
+}
+function presetPatterns(){
+  if($('preset').value==='org')return ['{word}{year}','{word}{sep}{year}','{word}{num}','{word}{sep}{word2}{year}'];
+  if($('preset').value==='person')return ['{word}{year}','{word}{num}','{word}{sep}{word2}','{word}{date}'];
+  if($('preset').value==='wifi')return ['{word}{num}','{word}{year}','{word}{sep}{num}','{word}{sep}{word2}{num}'];
+  return [];
+}
+function add(map,value,score){if(map.size>=CAP||!value||value.length<3||value.length>64)return;const previous=map.get(value);if(previous===undefined||score<previous)map.set(value,score);}
+function generate(){
+  const raw=[...lines($('seeds').value),...imported].map(x=>x.replace(/\s+/g,'').trim()).filter(Boolean);
+  const unique=[...new Set(raw)].slice(0,1000);
+  if(!unique.length){$('status').textContent='Add at least one seed word or import a non-empty text file.';return;}
+  const base=unique.flatMap(variants), nums=range($('nums').value), years=range($('years').value), dates=lines($('dates').value), seps=lines($('seps').value);
+  const parts=[...nums,...years,...dates];
+  const map=new Map();
+  base.forEach(w=>{add(map,w,1);parts.forEach(x=>{add(map,w+x,2);seps.forEach(s=>add(map,w+s+x,3));});});
+  if($('walks').checked)walks.forEach(w=>add(map,w,5));
+  const allPatterns=[...presetPatterns(),...$('patterns').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean)];
+  base.forEach((word,i)=>base.slice(0,Math.min(base.length,80)).forEach((word2,j)=>allPatterns.forEach(pattern=>{
+    const fill={word,word2,num:nums[i%Math.max(nums.length,1)]||'',year:years[i%Math.max(years.length,1)]||'',date:dates[i%Math.max(dates.length,1)]||'',sep:seps[j%Math.max(seps.length,1)]||''};
+    add(map,pattern.replace(/\{(word2?|num|year|date|sep)\}/g,(_,key)=>fill[key]),6);
+  })));
+  output=[...map.entries()].sort((a,b)=>a[1]-b[1]||a[0].localeCompare(b[0])).slice(0,Math.min(Number($('limit').value),CAP)).map(x=>x[0]);
+  const rough=base.length*(1+parts.length*(1+seps.length))+allPatterns.length*base.length*Math.min(base.length,80);
+  $('status').textContent=`${unique.length} seed(s), ${base.length} base variants, about ${rough.toLocaleString()} expansions before limits; generated ${output.length.toLocaleString()} ranked candidates.`;
+  $('out').textContent=output.slice(0,1000).join('\n')+(output.length>1000?'\n… preview limited to first 1,000 entries.':'');
+  ['download','rules','maskdownload'].forEach(id=>$(id).disabled=false);
+}
+function save(name,content,type='text/plain'){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([content],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}
+$('seedfile').addEventListener('change',async e=>{const files=[...e.target.files];imported=(await Promise.all(files.map(async f=>(await f.text()).split(/\r?\n/).map(x=>x.trim()).filter(Boolean)))).flat();$('status').textContent=`Imported ${imported.length.toLocaleString()} non-empty seed lines from ${files.length} file(s). Click Generate candidates.`;});
+$('go').onclick=generate;
+$('download').onclick=()=>save('wordlist.txt',output.join('\n')+'\n');
+$('rules').onclick=()=>save('rules.rule',[':','l','u','c','$1','$2','$3','$0','sa4','se3','so0','ss5'].join('\n')+'\n');
+$('maskdownload').onclick=()=>save('masks.hcmask',$('masks').value.trim()+'\n');
 </script>
+</body>
+</html>
