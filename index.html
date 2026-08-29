@@ -13,5 +13,23 @@ function ip(b,o){return [...b.slice(o,o+4)].join('.')}
 function frame(b,start,n,label){if(n<42||b[start+12]!==8||b[start+13]!==0)throw Error('packet is not an Ethernet/IPv4 frame');let rows=[[label,'Ethernet II ('+n+' bytes)'],['Source MAC',Array.from(b.slice(start+6,start+12),x=>x.toString(16).padStart(2,'0')).join(':')]],mac=Array.from(b.slice(start+6,start+9),x=>x.toString(16).padStart(2,'0')).join(':');if(ouis[mac])rows.push(['Resolver MAC vendor',ouis[mac]]);let o=start+14,ihl=(b[o]&15)*4,proto=b[o+9],id=(b[o+4]<<8)|b[o+5];rows.push(['IPv4 source / destination',ip(b,o+12)+' → '+ip(b,o+16)],['IPv4 ID',String(id)],['IPv4 TTL',String(b[o+8])],['IP protocol',proto===17?'UDP':String(proto)]);if(proto===17){let u=o+ihl;rows.push(['UDP ports',((b[u]<<8)|b[u+1])+' → '+((b[u+2]<<8)|b[u+3])]);rows.push(...dns(b,u+8))}return rows}
 function decode(b){try{if(b.length>=24&&((b[0]===0xd4&&b[1]===0xc3&&b[2]===0xb2&&b[3]===0xa1)||(b[0]===0xa1&&b[1]===0xb2&&b[2]===0xc3&&b[3]===0xd4))){let le=b[0]===0xd4,p=24,rows=[['Capture format','PCAP ('+(le?'little':'big')+' endian)']],i=0,u=(o)=>le?b[o]|b[o+1]<<8|b[o+2]<<16|b[o+3]<<24:b[o]<<24|b[o+1]<<16|b[o+2]<<8|b[o+3];while(p+16<=b.length){let n=u(p+8)>>>0;if(!n||p+16+n>b.length)break;i++;rows.push(...frame(b,p+16,n,'Packet '+i));p+=16+n}if(!i)throw Error('PCAP has no complete packets');return rows}return frame(b,0,b.length,'Frame')}catch(e){throw Error(e.message)}}
 function run(){let raw=$('input').value,choice=$('order').value,attempts=choice==='auto'?[false,true]:[choice==='swap16'];let best;for(const sw of attempts){try{let b=words(raw,sw),r=decode(b);if(r.some(x=>x[0].startsWith('DNS'))) {best=[b,r,sw];break}}catch(e){if(!best)best=[null,null,null,e]}}if(!best||!best[0]){$('status').className='error';$('status').textContent='Could not parse a DNS message. Check the dump and byte order.';$('results').hidden=true;return}$('status').className='ok';$('status').textContent='Decoded using '+(best[2]?'16-bit word byte swap.':'bytes as written.');$('fields').innerHTML=best[1].map(x=>'<tr><td>'+x[0]+'</td><td>'+x[1]+'</td></tr>').join('');$('normalized').textContent=Array.from(best[0],x=>x.toString(16).padStart(2,'0')).join(' ');$('results').hidden=false}
-$('input').addEventListener('input',run);$('order').addEventListener('change',run);$('sample').onclick=()=>{$('input').value='0000 f7b1 8180 0001 0005 0000 0001 0d73 7461\n0010 636b 6f76 6572 666c 6f77 0363 6f6d 0000\n0020 0f00 01c0 0c00 0f00 0100 0001 2c00 1300\n0030 0105 6173 706d 7801 6c06 676f 6f67 6c65\n0040 c01a';run()};
+$('input').addEventListener('input',run);$('order').addEventListener('change',run);$('sample').onclick=()=>{$('input').value=`0000000 c3d4 a1b2 0002 0004 0000 0000 0000 0000
+0000020 0000 0008 0001 0000 46f0 698d d05d 000e
+0000040 0058 0000 0058 0000 2474 f79f 1ae8 c4b6
+0000060 f376 7ef5 0008 0045 4a00 41c6 0000 1140
+0000100 ebfe 000a 75a1 000a 0100 fad3 3500 3600
+0000120 4e95 6b34 2001 0100 0000 0000 0100 7703
+0000140 7777 7709 6b69 7069 6465 6169 6303 6d6f
+0000160 0000 0001 0001 2900 0010 0000 0000 0000
+0000200 46f0 698d 33aa 000f 008e 0000 008e 0000
+0000220 c4b6 f376 7ef5 2474 f79f 1ae8 0008 0045
+0000240 8000 d84b 0040 1140 1f39 000a 0100 000a
+0000260 75a1 3500 fad3 6c00 2d0f 6b34 8081 0100
+0000300 0200 0000 0100 7703 7777 7709 6b69 7069
+0000320 6465 6169 6303 6d6f 0000 0001 c001 000c
+0000340 0005 0001 de00 0093 0a1a 636e 6572 6964
+0000360 2d72 626c 7709 6b69 6d69 6465 6169 6f03
+0000400 6772 c000 002f 0001 0001 0000 009c d004
+0000420 9a50 00e8 2900 d004 0000 0000 0000
+0000436`;run()};
 </script></body></html>
