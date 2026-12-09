@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Security Toolkit</title>
+  <meta name="description" content="52 small, client-side security and forensics tools. Everything runs in your browser.">
+  <style>
+    :root { color-scheme: dark; --bg:#07111f; --card:#101d30; --line:#29405e; --text:#e7f0ff; --muted:#9fb3cc; --accent:#54d6a0; }
+    * { box-sizing: border-box; }
+    body { margin:0; background:var(--bg); color:var(--text); font:16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+    main { max-width: 960px; margin: 0 auto; padding: 32px 18px 64px; }
+    h1 { margin: 0 0 8px; font-size: 2rem; }
+    .lead { color: var(--muted); margin: 0 0 24px; }
+    nav ul { list-style:none; padding:0; margin:0 0 32px; display:flex; flex-wrap:wrap; gap:8px; }
+    nav a { color: var(--text); text-decoration:none; }
+    nav li { background: var(--card); border:1px solid var(--line); border-radius: 999px; padding: 4px 12px; font-size: .9rem; }
+    .count { color: var(--muted); }
+    section { margin-bottom: 36px; }
+    h2 { font-size: 1.25rem; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+    ul.tools { list-style:none; padding:0; margin:0; display:grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 12px; }
+    ul.tools li { background: var(--card); border:1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+    ul.tools a { color: var(--accent); font-weight: 600; text-decoration: none; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    ul.tools a:hover, nav a:hover { text-decoration: underline; }
+    ul.tools p { margin: 6px 0 0; color: var(--muted); font-size: .93rem; }
+    footer { color: var(--muted); font-size: .9rem; border-top: 1px solid var(--line); padding-top: 16px; }
+    footer a { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Security Toolkit</h1>
+    <p class="lead">52 small, client-side security, forensics, and CTF tools. Each one is a single HTML file that runs entirely in your browser; nothing you paste or open is uploaded.</p>
+    <nav aria-label="Categories">
+      <ul>
+      <li><a href="#encoding--crypto-passwords">Encoding, crypto &amp; passwords</a> <span class="count">7</span></li>
+      <li><a href="#network-packet-analysis">Network &amp; packet analysis</a> <span class="count">9</span></li>
+      <li><a href="#logs-timelines">Logs &amp; timelines</a> <span class="count">8</span></li>
+      <li><a href="#windows-artifacts">Windows artifacts</a> <span class="count">6</span></li>
+      <li><a href="#files--images-evidence">Files, images &amp; evidence</a> <span class="count">13</span></li>
+      <li><a href="#detection-rules-threat-hunting">Detection rules &amp; threat hunting</a> <span class="count">6</span></li>
+      <li><a href="#web--email-osint">Web, email &amp; OSINT</a> <span class="count">3</span></li>
+      </ul>
+    </nav>
+    <section id="encoding--crypto-passwords">
+      <h2>Encoding, crypto &amp; passwords</h2>
+      <ul class="tools">
+        <li>
+          <a href="tools/cipher-toolkit/index.html">cipher-toolkit</a>
+          <p>Caesar, Vigenère, Base64, hex, binary, and Morse, plus a one-click Caesar brute force for CTFs.</p>
+        </li>
+        <li>
+          <a href="tools/crypto-pipeline/index.html">crypto-pipeline</a>
+          <p>Browser-only transformation pipeline for common CTF/NCL encodings and byte transforms.</p>
+        </li>
+        <li>
+          <a href="tools/hashkit/index.html">hashkit</a>
+          <p>Live MD5/SHA-1/SHA-256/SHA-384/SHA-512 digests plus Base64/hex/URL encode and decode.</p>
+        </li>
+        <li>
+          <a href="tools/hash-format-advisor/index.html">hash-format-advisor</a>
+          <p>Identifies common hash and token formats and gives Hashcat mode guidance.</p>
+        </li>
+        <li>
+          <a href="tools/jwt-inspector/index.html">jwt-inspector</a>
+          <p>Decodes a JWT&#x27;s header, claims, and expiry in the browser. It does not verify signatures.</p>
+        </li>
+        <li>
+          <a href="tools/passphrase-lab/index.html">passphrase-lab</a>
+          <p>Estimates password entropy and crack time, or generates a diceware-style passphrase with the Web Crypto RNG.</p>
+        </li>
+        <li>
+          <a href="tools/wordlist-builder/index.html">wordlist-builder</a>
+          <p>Capped candidate wordlist generator for authorized password-recovery and NCL-style lab exercises.</p>
+        </li>
+      </ul>
+    </section>
+    <section id="network-packet-analysis">
+      <h2>Network &amp; packet analysis</h2>
+      <ul class="tools">
+        <li>
+          <a href="tools/cidr-calc/index.html">cidr-calc</a>
+          <p>IPv4 subnet and CIDR calculator: network, broadcast, netmask, and host range.</p>
+        </li>
+        <li>
+          <a href="tools/pkt-decoder/index.html">pkt-decoder</a>
+          <p>Decodes Ethernet, IPv4, TCP/UDP/ICMP headers from raw packet hex, field by field, with checksum validation.</p>
+        </li>
+        <li>
+          <a href="tools/dns-hexdump-lab/index.html">dns-hexdump-lab</a>
+          <p>Decodes raw and 16-bit word-swapped DNS hexdumps: Ethernet, IPv4, UDP, DNS compression pointers, and common records.</p>
+        </li>
+        <li>
+          <a href="tools/dns-tunneling-heuristic/index.html">dns-tunneling-heuristic</a>
+          <p>Sorts pasted domain names by length to help review for high-entropy labels.</p>
+        </li>
+        <li>
+          <a href="tools/pcap-triage/index.html">pcap-triage</a>
+          <p>PCAP flow summarizer and payload exporter for authorized forensic or NCL challenge evidence.</p>
+        </li>
+        <li>
+          <a href="tools/pcap-conversation-summarizer/index.html">pcap-conversation-summarizer</a>
+          <p>Conversation summary for CSV exported from tshark/Wireshark.</p>
+        </li>
+        <li>
+          <a href="tools/pcap-transfer-finder/index.html">pcap-transfer-finder</a>
+          <p>Filters tshark CSV/text exports for file-transfer indicators such as GET, POST, FTP, SMB, and .exe/.zip/.pdf.</p>
+        </li>
+        <li>
+          <a href="tools/network-investigation-workbench/index.html">network-investigation-workbench</a>
+          <p>Read-only classic-PCAP triage that maps IPv4 conversations and DNS query names.</p>
+        </li>
+        <li>
+          <a href="tools/scan-report-reader/index.html">scan-report-reader</a>
+          <p>Imports Nmap XML and summarizes open services from authorized lab scan results.</p>
+        </li>
+      </ul>
+    </section>
+    <section id="logs-timelines">
+      <h2>Logs &amp; timelines</h2>
+      <ul class="tools">
+        <li>
+          <a href="tools/log-triage/index.html">log-triage</a>
+          <p>Access and auth log triage with brute-force detection, SQLi/XSS/path-traversal flags, and top-IP summaries.</p>
+        </li>
+        <li>
+          <a href="tools/common-log-analyzer/index.html">common-log-analyzer</a>
+          <p>Parser for Apache/Nginx common-format access logs.</p>
+        </li>
+        <li>
+          <a href="tools/linux-auth-timeline/index.html">linux-auth-timeline</a>
+          <p>Parser for SSH accepted/failed authentication evidence.</p>
+        </li>
+        <li>
+          <a href="tools/universal-log-viewer/index.html">universal-log-viewer</a>
+          <p>Viewer for JSONL, Windows Event XML fragments, and generic line logs.</p>
+        </li>
+        <li>
+          <a href="tools/incident-timeline-merger/index.html">incident-timeline-merger</a>
+          <p>Merges JSONL events with timestamp fields into one sorted UTC timeline.</p>
+        </li>
+        <li>
+          <a href="tools/timestamp-evidence-normalizer/index.html">timestamp-evidence-normalizer</a>
+          <p>Normalizes Unix, Windows FILETIME, and ISO timestamps to sorted UTC events and exports a CSV timeline.</p>
+        </li>
+        <li>
+          <a href="tools/event-gap-finder/index.html">event-gap-finder</a>
+          <p>Finds meaningful timeline gaps in JSON Lines event logs.</p>
+        </li>
+        <li>
+          <a href="tools/case-correlation-workbench/index.html">case-correlation-workbench</a>
+          <p>Correlates JSONL and CSV evidence across sources by time and entity within a time window.</p>
+        </li>
+      </ul>
+    </section>
+    <section id="windows-artifacts">
+      <h2>Windows artifacts</h2>
+      <ul class="tools">
+        <li>
+          <a href="tools/registry-radar/index.html">registry-radar</a>
+          <p>Triage viewer for XML exports of Windows registry hives: reconstructs paths and highlights suspicious or Base64-looking values.</p>
+        </li>
+        <li>
+          <a href="tools/windows-artifact-timeline/index.html">windows-artifact-timeline</a>
+          <p>Merges exported Windows forensic artifacts into one timeline.</p>
+        </li>
+        <li>
+          <a href="tools/windows-event-id-navigator/index.html">windows-event-id-navigator</a>
+          <p>Looks up and groups Windows Event IDs (such as 4624, 4625, 4688) from exported logs, with pivot notes.</p>
+        </li>
+        <li>
+          <a href="tools/lnk-jumplist-inspector/index.html">lnk-jumplist-inspector</a>
+          <p>Summarizes target, arguments, and created time from LNK/Jump List parser JSON output.</p>
+        </li>
+        <li>
+          <a href="tools/mft-timestamp-comparator/index.html">mft-timestamp-comparator</a>
+          <p>Compares $SI and $FN timestamps in MFT CSV exports and lists the rows that differ.</p>
+        </li>
+        <li>
+          <a href="tools/browser-history-investigator/index.html">browser-history-investigator</a>
+          <p>Analyzer for JSON browser-history exports.</p>
+        </li>
+      </ul>
+    </section>
+    <section id="files--images-evidence">
+      <h2>Files, images &amp; evidence</h2>
+      <ul class="tools">
+        <li>
+          <a href="tools/magic-bytes/index.html">magic-bytes</a>
+          <p>File signature ID and embedded-file scanner, with a hex/ASCII dump.</p>
+        </li>
+        <li>
+          <a href="tools/file-type-mismatch-finder/index.html">file-type-mismatch-finder</a>
+          <p>Batch check of file extensions against their magic bytes.</p>
+        </li>
+        <li>
+          <a href="tools/artifact-carver/index.html">artifact-carver</a>
+          <p>Embedded-file scanner and carver that identifies common signatures and downloads data from each found offset.</p>
+        </li>
+        <li>
+          <a href="tools/binary-evidence-inspector/index.html">binary-evidence-inspector</a>
+          <p>Read-only triage for suspicious binaries and forensic artifacts.</p>
+        </li>
+        <li>
+          <a href="tools/archive-evidence-mapper/index.html">archive-evidence-mapper</a>
+          <p>Read-only inventory for ZIP evidence and ZIP-based formats such as Office Open XML, JAR, and APK.</p>
+        </li>
+        <li>
+          <a href="tools/metadata-explorer/index.html">metadata-explorer</a>
+          <p>Metadata and embedded-string explorer.</p>
+        </li>
+        <li>
+          <a href="tools/exif-scope/index.html">exif-scope</a>
+          <p>Decodes JPEG EXIF camera info and GPS coordinates, and makes a metadata-stripped copy.</p>
+        </li>
+        <li>
+          <a href="tools/exif-gps-mapper/index.html">exif-gps-mapper</a>
+          <p>Checks JPEG evidence for EXIF/GPS presence.</p>
+        </li>
+        <li>
+          <a href="tools/evidence-hash-ledger/index.html">evidence-hash-ledger</a>
+          <p>Creates SHA-256 and SHA-1 evidence manifests and verifies a later file selection against a saved manifest.</p>
+        </li>
+        <li>
+          <a href="tools/csv-evidence-filter/index.html">csv-evidence-filter</a>
+          <p>CSV profiling and case-insensitive evidence filtering.</p>
+        </li>
+        <li>
+          <a href="tools/credential-artifact-scrubber/index.html">credential-artifact-scrubber</a>
+          <p>Detects and redacts common config/log secret patterns.</p>
+        </li>
+        <li>
+          <a href="tools/document-deobfuscator/index.html">document-deobfuscator</a>
+          <p>Static document string and indicator inspector. It never executes document content.</p>
+        </li>
+        <li>
+          <a href="tools/artifact-unwrapper/index.html">artifact-unwrapper</a>
+          <p>Base64/hex decoder that identifies the recovered artifact type and lets you download it.</p>
+        </li>
+      </ul>
+    </section>
+    <section id="detection-rules-threat-hunting">
+      <h2>Detection rules &amp; threat hunting</h2>
+      <ul class="tools">
+        <li>
+          <a href="tools/yara-string-builder/index.html">yara-string-builder</a>
+          <p>Builds a YARA rule (ascii, wide, nocase strings; any of them) from a list of selected strings.</p>
+        </li>
+        <li>
+          <a href="tools/sigma-rule-explainer/index.html">sigma-rule-explainer</a>
+          <p>Pulls the log source, detection fields, and status out of pasted Sigma YAML.</p>
+        </li>
+        <li>
+          <a href="tools/threat-hunt-query-builder/index.html">threat-hunt-query-builder</a>
+          <p>Turns an IOC (IP, domain, hash, or process) into Splunk, KQL, and Elastic search queries.</p>
+        </li>
+        <li>
+          <a href="tools/ioc-extractor/index.html">ioc-extractor</a>
+          <p>Regex-based extraction of common indicators from reports, logs, and static strings.</p>
+        </li>
+        <li>
+          <a href="tools/powershell-deobfuscation-notebook/index.html">powershell-deobfuscation-notebook</a>
+          <p>Read-only decoding aid for PowerShell: rejoins split strings and decodes -EncodedCommand payloads.</p>
+        </li>
+        <li>
+          <a href="tools/source-scout/index.html">source-scout</a>
+          <p>Multi-file source-code triage viewer that flags patterns such as SQL built by concatenation and embedded secrets.</p>
+        </li>
+      </ul>
+    </section>
+    <section id="web--email-osint">
+      <h2>Web, email &amp; OSINT</h2>
+      <ul class="tools">
+        <li>
+          <a href="tools/header-audit/index.html">header-audit</a>
+          <p>Grades HTTP security headers (CSP, HSTS, X-Frame-Options, and more) and audits Set-Cookie flags.</p>
+        </li>
+        <li>
+          <a href="tools/email-header-analyzer/index.html">email-header-analyzer</a>
+          <p>RFC 5322 header triage for phishing and email-forensics evidence.</p>
+        </li>
+        <li>
+          <a href="tools/osint-evidence-board/index.html">osint-evidence-board</a>
+          <p>Evidence notebook with JSON export and import.</p>
+        </li>
+      </ul>
+    </section>
+    <footer>
+      Source and per-tool notes: <a href="https://github.com/Kaazmo7/security-toolkit">github.com/Kaazmo7/security-toolkit</a>. MIT licensed.
+    </footer>
+  </main>
+</body>
+</html>
