@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Event Gap Finder</title>
+<style>
+:root{color-scheme:dark;--bg:#07111f;--panel:#101d30;--line:#29405e;--text:#e7f0ff;--muted:#9cb0ca;--accent:#54d6a0}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at top,#142b48,#07111f 55%);color:var(--text);font:15px/1.45 system-ui,Segoe UI,sans-serif}main{max-width:1100px;margin:auto;padding:32px 18px 60px}h1{margin:0 0 6px;color:var(--accent)}p,.hint{color:var(--muted)}section{background:rgba(16,29,48,.94);border:1px solid var(--line);border-radius:14px;padding:18px;margin-top:16px}label{display:block;font-weight:700;margin:10px 0 6px}input,select{width:100%;background:#07111f;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:10px;font:inherit}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}button{background:var(--accent);color:#062014;border:0;border-radius:8px;padding:10px 14px;font-weight:800;cursor:pointer;margin:14px 7px 0 0}button:disabled{opacity:.45;cursor:not-allowed}.note{border-left:3px solid var(--accent);padding-left:10px}table{width:100%;border-collapse:collapse;font-size:14px}th,td{border-bottom:1px solid var(--line);padding:9px;text-align:left;vertical-align:top}th{color:var(--accent)}code{word-break:break-all}
+</style>
+</head>
+<body><main>
+<h1>Event Gap Finder</h1>
+<p>Find timeline gaps by device, user, host, or any other JSONL field. Designed for authorized investigation and NCL-style log-analysis challenges. Files stay in your browser.</p>
+<section>
+  <label for="file">JSONL log or gzip/tar-gzip archive</label><input id="file" type="file" accept=".jsonl,.json,.log,.txt,.gz,application/gzip">
+  <div class="grid">
+    <div><label for="entity">Group events by</label><select id="entity" disabled></select></div>
+    <div><label for="time">Timestamp field</label><select id="time" disabled></select></div>
+    <div><label for="threshold">Minimum gap (seconds)</label><input id="threshold" type="number" min="0" value="1000"></div>
+  </div>
+  <button id="analyze" disabled>Find gaps</button><button id="download" disabled>Download gaps.csv</button>
+  <p id="status" class="note">Load a JSONL file. Gzip archives containing a JSONL file are supported in modern browsers.</p>
+</section>
+<section><strong>Summary</strong><div id="summary" class="hint">No data loaded.</div></section>
+<section><strong>Detected gaps</strong><div id="results" class="hint">No analysis yet.</div></section>
+</main>
+<script>
+const $=id=>document.getElementById(id);let rows=[],gaps=[];
+const fields=obj=>Object.keys(obj||{}).filter(k=>['string','number'].includes(typeof obj[k]));
+const text=b=>new TextDecoder().decode(b);
+function tarJsonl(bytes){for(let at=0;at+512<=bytes.length;){const head=bytes.slice(at,at+512);if(head.every(x=>x===0))break;const name=text(head.slice(0,100)).replace(/\0.*$/,'');const size=parseInt(text(head.slice(124,136)).replace(/\0.*$/,'').trim(),8)||0;const start=at+512,end=start+size;if(/\.jsonl$/i.test(name))return text(bytes.slice(start,end));at=start+Math.ceil(size/512)*512;}throw new Error('No .jsonl member found in this archive.');}
+async function readLog(file){let bytes=new Uint8Array(await file.arrayBuffer());if(/\.gz$/i.test(file.name)){if(!('DecompressionStream'in window))throw new Error('This browser cannot unpack gzip files. Extract the archive and load its JSONL file.');bytes=new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());const unpacked=text(bytes).trim();return unpacked.startsWith('{')?unpacked:tarJsonl(bytes);}return text(bytes);}
+function selectOptions(names){[$('entity'),$('time')].forEach(s=>{s.innerHTML=names.map(n=>'<option value="'+n+'">'+n+'</option>').join('');s.disabled=false;});$('entity').value=names.includes('employee_mac')?'employee_mac':names[0];$('time').value=names.includes('timestamp')?'timestamp':names[0];}
+function fmt(ts){const n=Number(ts);return Number.isFinite(n)?new Date(n*1000).toISOString():String(ts);}
+function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function analyze(){const entity=$('entity').value,time=$('time').value,threshold=Math.max(0,Number($('threshold').value)||0),by=new Map();rows.forEach(row=>{const id=row[entity],ts=Number(row[time]);if(id!==undefined&&Number.isFinite(ts)){if(!by.has(String(id)))by.set(String(id),[]);by.get(String(id)).push({...row,_time:ts});}});gaps=[];for(const[id,events]of by){events.sort((a,b)=>a._time-b._time);for(let i=1;i<events.length;i++){const delta=events[i]._time-events[i-1]._time;if(delta>=threshold)gaps.push({id,delta,previous:events[i-1],next:events[i]});}}gaps.sort((a,b)=>b.delta-a.delta||a.previous._time-b.previous._time);$('summary').innerHTML='<p><b>'+by.size.toLocaleString()+'</b> unique '+esc(entity)+' values across <b>'+rows.length.toLocaleString()+'</b> valid events. <b>'+gaps.length.toLocaleString()+'</b> gaps meet the '+threshold.toLocaleString()+'-second threshold.</p>';if(!gaps.length){$('results').textContent='No gaps meet this threshold.';}else{$('results').innerHTML='<table><thead><tr><th>Entity</th><th>Gap</th><th>Last seen</th><th>Next seen</th><th>Last event</th></tr></thead><tbody>'+gaps.slice(0,1000).map(g=>'<tr><td><code>'+esc(g.id)+'</code></td><td>'+g.delta.toLocaleString()+' s</td><td>'+fmt(g.previous._time)+'</td><td>'+fmt(g.next._time)+'</td><td><code>'+esc(JSON.stringify(g.previous))+'</code></td></tr>').join('')+'</tbody></table>'+(gaps.length>1000?'<p class="hint">Preview limited to 1,000 gaps.</p>':'');}$('download').disabled=!gaps.length;}
+function csv(v){return '"'+String(v??'').replaceAll('"','""')+'"';}
+$('file').addEventListener('change',async e=>{try{const raw=await readLog(e.target.files[0]);let bad=0;rows=raw.split(/\r?\n/).map(line=>{try{return line.trim()?JSON.parse(line):null}catch{bad++;return null}}).filter(x=>x&&typeof x==='object'&&!Array.isArray(x));const names=[...new Set(rows.flatMap(fields))].sort();if(!rows.length||!names.length)throw new Error('No JSON objects with simple fields were found.');selectOptions(names);$('analyze').disabled=false;$('status').textContent='Loaded '+rows.length.toLocaleString()+' JSONL events'+(bad?'; skipped '+bad+' invalid line(s).':'')+'. Choose fields and find gaps.';}catch(err){rows=[];$('analyze').disabled=true;$('status').textContent='Could not load file: '+err.message;}});$('analyze').onclick=analyze;$('download').onclick=()=>{const data=['entity,gap_seconds,last_timestamp,next_timestamp,last_event_json',...gaps.map(g=>[g.id,g.delta,g.previous._time,g.next._time,JSON.stringify(g.previous)].map(csv).join(','))].join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'text/csv'}));a.download='event-gaps.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);};
+</script></body></html>
