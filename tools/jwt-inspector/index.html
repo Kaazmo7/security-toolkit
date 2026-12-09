@@ -1,0 +1,482 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>jwt-inspector</title>
+<meta name="description" content="Paste a JWT to see its header, claims, and expiry decoded in the browser. No token ever leaves the page.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0b0c12;
+  --surface: #12141d;
+  --surface-2: #181b26;
+  --border: #262b3a;
+  --border-soft: #1c2030;
+  --text: #e7e9f2;
+  --text-muted: #9096ab;
+  --text-dim: #5b6178;
+  --accent: #fbbf24;
+  --accent-soft: rgba(251,191,36, 0.14);
+  --accent-border: rgba(251,191,36, 0.35);
+  --good: #4ade80;
+  --warn: #fbbf24;
+  --bad: #fb7185;
+  --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --sans: 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--text);
+}
+
+body {
+  font-family: var(--sans);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 48px 20px 32px;
+  line-height: 1.55;
+}
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 800px 500px at 15% -10%, var(--accent-soft), transparent 60%),
+    radial-gradient(ellipse 600px 400px at 100% 10%, rgba(255,255,255,0.02), transparent 60%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.wrap {
+  width: 100%;
+  max-width: 760px;
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+header.page-head {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--border-soft);
+}
+
+.kicker {
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+
+.kicker a { color: var(--text-dim); text-decoration: none; border-bottom: 1px dotted var(--text-dim); }
+.kicker a:hover { color: var(--accent); border-color: var(--accent); }
+
+h1 {
+  font-family: var(--mono);
+  font-size: clamp(28px, 5vw, 36px);
+  font-weight: 700;
+  margin: 0;
+  color: var(--text);
+  text-wrap: balance;
+}
+
+h1 .bracket { color: var(--accent); }
+
+.tagline {
+  font-size: 15px;
+  color: var(--text-muted);
+  max-width: 62ch;
+  text-wrap: balance;
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.card h2 {
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.card h2::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  flex: none;
+}
+
+label {
+  font-size: 13px;
+  color: var(--text-muted);
+  display: block;
+  margin-bottom: 6px;
+}
+
+input[type="text"], input[type="password"], input[type="number"], textarea, select {
+  width: 100%;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 14px;
+  padding: 10px 12px;
+  outline: none;
+  transition: border-color .15s ease;
+}
+
+textarea { resize: vertical; min-height: 90px; }
+
+input:focus, textarea:focus, select:focus, button:focus-visible {
+  border-color: var(--accent);
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.row { display: flex; gap: 12px; flex-wrap: wrap; }
+.row > * { flex: 1; min-width: 140px; }
+
+button {
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  color: var(--accent);
+  padding: 9px 14px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background .15s ease, transform .1s ease;
+}
+
+button:hover { background: var(--accent-border); }
+button:active { transform: scale(0.98); }
+
+button.ghost {
+  background: transparent;
+  border-color: var(--border);
+  color: var(--text-muted);
+}
+button.ghost:hover { border-color: var(--text-muted); color: var(--text); background: var(--surface-2); }
+
+.output-field {
+  position: relative;
+}
+
+.output-field .copy-btn {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  padding: 4px 10px;
+  font-size: 11px;
+}
+
+.mono-out {
+  font-family: var(--mono);
+  font-size: 13px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px 14px;
+  word-break: break-all;
+  white-space: pre-wrap;
+  color: var(--text);
+  min-height: 20px;
+}
+
+.field-label-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.field-label-row label { margin-bottom: 0; }
+
+.hash-row { display: flex; flex-direction: column; gap: 4px; }
+.hash-row .algo { font-family: var(--mono); font-size: 11px; letter-spacing: 0.08em; color: var(--text-dim); text-transform: uppercase; }
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--mono);
+  font-size: 12px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+}
+
+.pill.good { color: var(--good); border-color: rgba(74,222,128,0.35); background: rgba(74,222,128,0.08); }
+.pill.warn { color: var(--warn); border-color: rgba(251,191,36,0.35); background: rgba(251,191,36,0.08); }
+.pill.bad { color: var(--bad); border-color: rgba(251,113,133,0.35); background: rgba(251,113,133,0.08); }
+
+.banner {
+  border-radius: 8px;
+  padding: 10px 14px;
+  font-size: 13px;
+  border: 1px solid var(--border);
+  display: none;
+}
+.banner.show { display: block; }
+.banner.warn { background: rgba(251,191,36,0.08); border-color: rgba(251,191,36,0.35); color: var(--warn); }
+.banner.bad { background: rgba(251,113,133,0.08); border-color: rgba(251,113,133,0.35); color: var(--bad); }
+
+table { border-collapse: collapse; width: 100%; font-family: var(--mono); font-size: 13px; }
+th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--border-soft); }
+th { color: var(--text-dim); font-weight: 500; text-transform: uppercase; font-size: 11px; letter-spacing: .06em; }
+tbody tr:hover { background: var(--surface-2); }
+
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 560px) { .grid-2 { grid-template-columns: 1fr; } }
+
+.slider-row { display: flex; align-items: center; gap: 12px; }
+.slider-row input[type="range"] { flex: 1; accent-color: var(--accent); }
+.slider-val { font-family: var(--mono); color: var(--accent); min-width: 2.5em; text-align: right; }
+
+.bar {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  overflow: hidden;
+  border: 1px solid var(--border);
+}
+.bar-fill { height: 100%; border-radius: 999px; transition: width .2s ease, background .2s ease; }
+
+.overflow-x { overflow-x: auto; }
+
+.mono { font-family: var(--mono); }
+
+.copy-inline {
+  background: none;
+  border: none;
+  color: var(--text-dim);
+  cursor: pointer;
+  font-family: var(--mono);
+  font-size: 11px;
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+.copy-inline:hover { color: var(--accent); background: var(--surface-2); }
+
+footer.page-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 4px;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--text-dim);
+  padding-top: 12px;
+  text-align: center;
+}
+footer.page-foot a { color: var(--text-muted); text-decoration: none; }
+footer.page-foot a:hover { color: var(--accent); }
+footer.page-foot .dot { color: var(--border); margin: 0 2px; }
+footer.page-foot .home { color: var(--accent); }
+
+.hint { font-size: 12px; color: var(--text-dim); }
+
+::selection { background: var(--accent-soft); color: var(--text); }
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="page-head">
+    <div class="kicker">part of a small toolkit &middot; <a href="https://m4tthew.org">m4tthew.org</a></div>
+    <h1><span class="bracket">&gt;</span> jwt-inspector</h1>
+    <p class="tagline">Decode & inspect JWTs</p>
+  </header>
+
+  
+<div class="card">
+  <h2>Token</h2>
+  <label for="jwt-input">JWT</label>
+  <textarea id="jwt-input" spellcheck="false">eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyLCJleHAiOjE1MTYyNDI2MjJ9.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c</textarea>
+  <div id="jwt-error" class="banner bad"></div>
+  <div id="jwt-banners" style="display:flex; flex-direction:column; gap:8px;"></div>
+</div>
+<div class="grid-2" id="jwt-results" style="display:none;">
+  <div class="card">
+    <h2>Header</h2>
+    <pre class="mono-out" id="jwt-header"></pre>
+  </div>
+  <div class="card">
+    <h2>Payload</h2>
+    <pre class="mono-out" id="jwt-payload"></pre>
+  </div>
+</div>
+<div class="card" id="jwt-claims-card" style="display:none;">
+  <h2>Claims</h2>
+  <div class="overflow-x"><table><tbody id="jwt-claims-body"></tbody></table></div>
+</div>
+<div class="card" id="jwt-sig-card" style="display:none;">
+  <h2>Signature</h2>
+  <div class="mono-out" id="jwt-sig"></div>
+  <p class="hint">This tool decodes the token only — it does not verify the signature. That requires the issuer's secret or public key.</p>
+</div>
+
+
+  <footer class="page-foot">
+    <a href="https://github.com/Kaazmo7/cidr-calc">cidr-calc</a><span class="dot">&middot;</span><a href="https://github.com/Kaazmo7/hashkit">hashkit</a><span class="dot">&middot;</span><a href="https://github.com/Kaazmo7/cipher-toolkit">cipher-toolkit</a><span class="dot">&middot;</span><a href="https://github.com/Kaazmo7/passphrase-lab">passphrase-lab</a>
+    <span class="dot">&middot;</span>
+    <a class="home" href="https://m4tthew.org">m4tthew.org</a>
+  </footer>
+</div>
+<script>
+
+function bytesToBase64(bytes) {
+  let binary = '';
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+  }
+  return btoa(binary);
+}
+function base64ToBytes(b64) {
+  const binary = atob(b64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return bytes;
+}
+document.addEventListener('click', function (e) {
+  const btn = e.target.closest('[data-copy-target]');
+  if (!btn) return;
+  const el = document.getElementById(btn.getAttribute('data-copy-target'));
+  if (!el) return;
+  const text = el.value !== undefined ? el.value : el.textContent;
+  navigator.clipboard.writeText(text).then(function () {
+    const original = btn.textContent;
+    btn.textContent = 'copied';
+    setTimeout(function () { btn.textContent = original; }, 1200);
+  }).catch(function () {});
+});
+
+
+
+function b64urlDecode(str) {
+  str = str.replace(/-/g, '+').replace(/_/g, '/');
+  while (str.length % 4) str += '=';
+  return new TextDecoder().decode(base64ToBytes(str));
+}
+function fmtTime(ts) {
+  const d = new Date(ts * 1000);
+  const diffSec = Math.round((d.getTime() - Date.now()) / 1000);
+  const abs = Math.abs(diffSec);
+  let rel;
+  if (abs < 60) rel = abs + 's';
+  else if (abs < 3600) rel = Math.round(abs / 60) + 'm';
+  else if (abs < 86400) rel = Math.round(abs / 3600) + 'h';
+  else rel = Math.round(abs / 86400) + 'd';
+  rel = diffSec >= 0 ? ('in ' + rel) : (rel + ' ago');
+  return d.toISOString().replace('T', ' ').replace('Z', ' UTC') + '  (' + rel + ')';
+}
+function decodeJwt() {
+  const input = document.getElementById('jwt-input').value.trim();
+  const err = document.getElementById('jwt-error');
+  const banners = document.getElementById('jwt-banners');
+  const resultsCard = document.getElementById('jwt-results');
+  const claimsCard = document.getElementById('jwt-claims-card');
+  const sigCard = document.getElementById('jwt-sig-card');
+  banners.innerHTML = '';
+  const parts = input.split('.');
+  if (parts.length !== 3) {
+    err.textContent = 'A JWT has three dot-separated parts: header.payload.signature';
+    err.classList.add('show');
+    resultsCard.style.display = 'none'; claimsCard.style.display = 'none'; sigCard.style.display = 'none';
+    return;
+  }
+  let header, payload;
+  try {
+    header = JSON.parse(b64urlDecode(parts[0]));
+    payload = JSON.parse(b64urlDecode(parts[1]));
+  } catch (e) {
+    err.textContent = 'Could not decode — this does not look like a valid JWT.';
+    err.classList.add('show');
+    resultsCard.style.display = 'none'; claimsCard.style.display = 'none'; sigCard.style.display = 'none';
+    return;
+  }
+  err.classList.remove('show');
+  document.getElementById('jwt-header').textContent = JSON.stringify(header, null, 2);
+  document.getElementById('jwt-payload').textContent = JSON.stringify(payload, null, 2);
+  resultsCard.style.display = 'grid';
+  document.getElementById('jwt-sig').textContent = parts[2] || '(none)';
+  sigCard.style.display = 'flex';
+
+  if (String(header.alg).toLowerCase() === 'none') {
+    const b = document.createElement('div');
+    b.className = 'banner bad show';
+    b.textContent = 'alg is "none" — this token requires no signature at all. Never accept "none" tokens.';
+    banners.appendChild(b);
+  }
+  if (typeof payload.exp === 'number' && payload.exp * 1000 < Date.now()) {
+    const b = document.createElement('div');
+    b.className = 'banner bad show';
+    b.textContent = 'This token is expired.';
+    banners.appendChild(b);
+  }
+
+  const claimsBody = document.getElementById('jwt-claims-body');
+  claimsBody.innerHTML = '';
+  const wellKnown = { iss: 'Issuer', sub: 'Subject', aud: 'Audience', exp: 'Expires', nbf: 'Not before', iat: 'Issued at', jti: 'JWT ID' };
+  const rows = [];
+  for (const key of Object.keys(payload)) {
+    let val = payload[key];
+    if ((key === 'exp' || key === 'iat' || key === 'nbf') && typeof val === 'number') val = fmtTime(val);
+    else if (typeof val === 'object') val = JSON.stringify(val);
+    rows.push([wellKnown[key] || key, val]);
+  }
+  claimsCard.style.display = rows.length ? 'flex' : 'none';
+  for (const [k, v] of rows) {
+    const tr = document.createElement('tr');
+    const td1 = document.createElement('td'); td1.textContent = k; td1.style.color = 'var(--text-dim)';
+    const td2 = document.createElement('td'); td2.textContent = v; td2.className = 'mono';
+    tr.appendChild(td1); tr.appendChild(td2);
+    claimsBody.appendChild(tr);
+  }
+}
+document.getElementById('jwt-input').addEventListener('input', decodeJwt);
+decodeJwt();
+
+</script>
+</body>
+</html>
