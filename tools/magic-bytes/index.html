@@ -1,0 +1,551 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>magic-bytes</title>
+<meta name="description" content="Identify a file by its magic-number signature, view a hex/ASCII dump, and scan the full byte stream for embedded file signatures at any offset — client-side file forensics.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0b0c12;
+  --surface: #12141d;
+  --surface-2: #181b26;
+  --border: #262b3a;
+  --border-soft: #1c2030;
+  --text: #e7e9f2;
+  --text-muted: #9096ab;
+  --text-dim: #5b6178;
+  --accent: #818cf8;
+  --accent-soft: rgba(129,140,248, 0.14);
+  --accent-border: rgba(129,140,248, 0.35);
+  --good: #4ade80;
+  --warn: #fbbf24;
+  --bad: #fb7185;
+  --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --sans: 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--text);
+}
+
+body {
+  font-family: var(--sans);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 48px 20px 32px;
+  line-height: 1.55;
+}
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 800px 500px at 15% -10%, var(--accent-soft), transparent 60%),
+    radial-gradient(ellipse 600px 400px at 100% 10%, rgba(255,255,255,0.02), transparent 60%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.wrap {
+  width: 100%;
+  max-width: 760px;
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+header.page-head {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--border-soft);
+}
+
+.kicker {
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+
+.kicker a { color: var(--text-dim); text-decoration: none; border-bottom: 1px dotted var(--text-dim); }
+.kicker a:hover { color: var(--accent); border-color: var(--accent); }
+
+h1 {
+  font-family: var(--mono);
+  font-size: clamp(28px, 5vw, 36px);
+  font-weight: 700;
+  margin: 0;
+  color: var(--text);
+  text-wrap: balance;
+}
+
+h1 .bracket { color: var(--accent); }
+
+.tagline {
+  font-size: 15px;
+  color: var(--text-muted);
+  max-width: 62ch;
+  text-wrap: balance;
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.card h2 {
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.card h2::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  flex: none;
+}
+
+label {
+  font-size: 13px;
+  color: var(--text-muted);
+  display: block;
+  margin-bottom: 6px;
+}
+
+input[type="text"], input[type="password"], input[type="number"], textarea, select {
+  width: 100%;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 14px;
+  padding: 10px 12px;
+  outline: none;
+  transition: border-color .15s ease;
+}
+
+textarea { resize: vertical; min-height: 90px; }
+
+input:focus, textarea:focus, select:focus, button:focus-visible {
+  border-color: var(--accent);
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.row { display: flex; gap: 12px; flex-wrap: wrap; }
+.row > * { flex: 1; min-width: 140px; }
+
+button {
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  color: var(--accent);
+  padding: 9px 14px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background .15s ease, transform .1s ease;
+}
+
+button:hover { background: var(--accent-border); }
+button:active { transform: scale(0.98); }
+
+button.ghost {
+  background: transparent;
+  border-color: var(--border);
+  color: var(--text-muted);
+}
+button.ghost:hover { border-color: var(--text-muted); color: var(--text); background: var(--surface-2); }
+
+.output-field {
+  position: relative;
+}
+
+.output-field .copy-btn {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  padding: 4px 10px;
+  font-size: 11px;
+}
+
+.mono-out {
+  font-family: var(--mono);
+  font-size: 13px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px 14px;
+  word-break: break-all;
+  white-space: pre-wrap;
+  color: var(--text);
+  min-height: 20px;
+}
+
+.field-label-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.field-label-row label { margin-bottom: 0; }
+
+.hash-row { display: flex; flex-direction: column; gap: 4px; }
+.hash-row .algo { font-family: var(--mono); font-size: 11px; letter-spacing: 0.08em; color: var(--text-dim); text-transform: uppercase; }
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--mono);
+  font-size: 12px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+}
+
+.pill.good { color: var(--good); border-color: rgba(74,222,128,0.35); background: rgba(74,222,128,0.08); }
+.pill.warn { color: var(--warn); border-color: rgba(251,191,36,0.35); background: rgba(251,191,36,0.08); }
+.pill.bad { color: var(--bad); border-color: rgba(251,113,133,0.35); background: rgba(251,113,133,0.08); }
+
+.banner {
+  border-radius: 8px;
+  padding: 10px 14px;
+  font-size: 13px;
+  border: 1px solid var(--border);
+  display: none;
+}
+.banner.show { display: block; }
+.banner.warn { background: rgba(251,191,36,0.08); border-color: rgba(251,191,36,0.35); color: var(--warn); }
+.banner.bad { background: rgba(251,113,133,0.08); border-color: rgba(251,113,133,0.35); color: var(--bad); }
+
+table { border-collapse: collapse; width: 100%; font-family: var(--mono); font-size: 13px; }
+th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--border-soft); }
+th { color: var(--text-dim); font-weight: 500; text-transform: uppercase; font-size: 11px; letter-spacing: .06em; }
+tbody tr:hover { background: var(--surface-2); }
+
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 560px) { .grid-2 { grid-template-columns: 1fr; } }
+
+.slider-row { display: flex; align-items: center; gap: 12px; }
+.slider-row input[type="range"] { flex: 1; accent-color: var(--accent); }
+.slider-val { font-family: var(--mono); color: var(--accent); min-width: 2.5em; text-align: right; }
+
+.bar {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  overflow: hidden;
+  border: 1px solid var(--border);
+}
+.bar-fill { height: 100%; border-radius: 999px; transition: width .2s ease, background .2s ease; }
+
+.overflow-x { overflow-x: auto; }
+
+.mono { font-family: var(--mono); }
+
+.copy-inline {
+  background: none;
+  border: none;
+  color: var(--text-dim);
+  cursor: pointer;
+  font-family: var(--mono);
+  font-size: 11px;
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+.copy-inline:hover { color: var(--accent); background: var(--surface-2); }
+
+footer.page-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 4px;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--text-dim);
+  padding-top: 12px;
+  text-align: center;
+}
+footer.page-foot a { color: var(--text-muted); text-decoration: none; }
+footer.page-foot a:hover { color: var(--accent); }
+footer.page-foot .dot { color: var(--border); margin: 0 2px; }
+footer.page-foot .home { color: var(--accent); }
+
+.hint { font-size: 12px; color: var(--text-dim); }
+
+::selection { background: var(--accent-soft); color: var(--text); }
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="page-head">
+    <div class="kicker">part of a small toolkit &middot; <a href="https://m4tthew.org">m4tthew.org</a></div>
+    <h1><span class="bracket">&gt;</span> magic-bytes</h1>
+    <p class="tagline">File signature ID & embedded-file scanner</p>
+  </header>
+
+  
+<div class="card">
+  <h2>Input</h2>
+  <div class="row">
+    <div style="flex:2;">
+      <label for="mb-file">Upload a file</label>
+      <input type="file" id="mb-file">
+    </div>
+    <div>
+      <label style="visibility:hidden;">Demo</label>
+      <button id="mb-demo" class="ghost" type="button">Load demo blob</button>
+    </div>
+  </div>
+  <label for="mb-hex">...or paste hex bytes directly</label>
+  <textarea id="mb-hex" spellcheck="false" style="min-height:90px;">4141414141414141414189504e470d0a1a0a42424242424242424242424242424242504b030443434343434343434343</textarea>
+  <div id="mb-error" class="banner bad"></div>
+  <p class="hint">Files larger than 2 MB are only scanned for embedded signatures up to the first 2 MB. Nothing is uploaded — everything runs in your browser.</p>
+</div>
+
+<div class="card" id="mb-detect-card" style="display:none;">
+  <h2>Detected type</h2>
+  <div class="overflow-x"><table><tbody id="mb-detect-body"></tbody></table></div>
+</div>
+
+<div class="card" id="mb-dump-card" style="display:none;">
+  <h2>Hex dump</h2>
+  <p class="hint" id="mb-dump-note"></p>
+  <pre class="mono-out" id="mb-dump" style="overflow-x:auto;"></pre>
+</div>
+
+<div class="card" id="mb-scan-card" style="display:none;">
+  <h2>Embedded signatures found</h2>
+  <p class="hint" id="mb-scan-note"></p>
+  <div class="overflow-x"><table>
+    <thead><tr><th>Offset</th><th>Signature</th><th>Matched bytes</th></tr></thead>
+    <tbody id="mb-scan-body"></tbody>
+  </table></div>
+</div>
+
+
+  <footer class="page-foot">
+    <a href="https://github.com/Kaazmo7/cidr-calc">cidr-calc</a><span class="dot">&middot;</span><a href="https://github.com/Kaazmo7/hashkit">hashkit</a><span class="dot">&middot;</span><a href="https://github.com/Kaazmo7/jwt-inspector">jwt-inspector</a><span class="dot">&middot;</span><a href="https://github.com/Kaazmo7/cipher-toolkit">cipher-toolkit</a><span class="dot">&middot;</span><a href="https://github.com/Kaazmo7/passphrase-lab">passphrase-lab</a><span class="dot">&middot;</span><a href="https://github.com/Kaazmo7/pkt-decoder">pkt-decoder</a><span class="dot">&middot;</span><a href="https://github.com/Kaazmo7/log-triage">log-triage</a><span class="dot">&middot;</span><a href="https://github.com/Kaazmo7/exif-scope">exif-scope</a><span class="dot">&middot;</span><a href="https://github.com/Kaazmo7/header-audit">header-audit</a>
+    <span class="dot">&middot;</span>
+    <a class="home" href="https://m4tthew.org">m4tthew.org</a>
+  </footer>
+</div>
+<script>
+
+function bytesToBase64(bytes) {
+  let binary = '';
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+  }
+  return btoa(binary);
+}
+function base64ToBytes(b64) {
+  const binary = atob(b64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return bytes;
+}
+document.addEventListener('click', function (e) {
+  const btn = e.target.closest('[data-copy-target]');
+  if (!btn) return;
+  const el = document.getElementById(btn.getAttribute('data-copy-target'));
+  if (!el) return;
+  const text = el.value !== undefined ? el.value : el.textContent;
+  navigator.clipboard.writeText(text).then(function () {
+    const original = btn.textContent;
+    btn.textContent = 'copied';
+    setTimeout(function () { btn.textContent = original; }, 1200);
+  }).catch(function () {});
+});
+
+
+
+const DEMO_HEX = '4141414141414141414189504e470d0a1a0a42424242424242424242424242424242504b030443434343434343434343';
+const DEEP_SCAN_CAP = 2 * 1024 * 1024;
+
+const SIGNATURES = [
+  { name: 'PNG image', bytes: [0x89,0x50,0x4E,0x47,0x0D,0x0A,0x1A,0x0A] },
+  { name: 'JPEG image', bytes: [0xFF,0xD8,0xFF] },
+  { name: 'GIF87a image', bytes: [0x47,0x49,0x46,0x38,0x37,0x61] },
+  { name: 'GIF89a image', bytes: [0x47,0x49,0x46,0x38,0x39,0x61] },
+  { name: 'PDF document', bytes: [0x25,0x50,0x44,0x46,0x2D] },
+  { name: 'RAR archive (v5)', bytes: [0x52,0x61,0x72,0x21,0x1A,0x07,0x01,0x00] },
+  { name: 'RAR archive (v4)', bytes: [0x52,0x61,0x72,0x21,0x1A,0x07,0x00] },
+  { name: '7-Zip archive', bytes: [0x37,0x7A,0xBC,0xAF,0x27,0x1C] },
+  { name: 'ZIP (empty archive)', bytes: [0x50,0x4B,0x05,0x06] },
+  { name: 'ZIP (spanned archive)', bytes: [0x50,0x4B,0x07,0x08] },
+  { name: 'ZIP archive', bytes: [0x50,0x4B,0x03,0x04] },
+  { name: 'GZIP archive', bytes: [0x1F,0x8B] },
+  { name: 'ELF binary', bytes: [0x7F,0x45,0x4C,0x46] },
+  { name: 'Windows PE/EXE (MZ)', bytes: [0x4D,0x5A] },
+  { name: 'BMP image', bytes: [0x42,0x4D] },
+  { name: 'WAV audio (RIFF/WAVE)', bytes: [0x52,0x49,0x46,0x46], extra: (b, o) => b[o+8]===0x57 && b[o+9]===0x41 && b[o+10]===0x56 && b[o+11]===0x45 },
+  { name: 'MP3 (ID3 tag)', bytes: [0x49,0x44,0x33] },
+  { name: 'OGG container', bytes: [0x4F,0x67,0x67,0x53] },
+  { name: 'FLAC audio', bytes: [0x66,0x4C,0x61,0x43] },
+  { name: 'SQLite database', bytes: [0x53,0x51,0x4C,0x69,0x74,0x65,0x20,0x66,0x6F,0x72,0x6D,0x61,0x74,0x20,0x33,0x00] },
+  { name: 'Java class file', bytes: [0xCA,0xFE,0xBA,0xBE] },
+];
+const SORTED_SIGS = [...SIGNATURES].sort((a, b) => b.bytes.length - a.bytes.length);
+const DEEP_SIGS = SORTED_SIGS.filter(s => s.bytes.length >= 3);
+
+function parseHexBytes(str) {
+  const clean = str.trim().replace(/0x/gi, '').replace(/[:\-\s,]/g, '');
+  if (!/^[0-9a-fA-F]*$/.test(clean) || clean.length % 2 !== 0 || clean.length === 0) return null;
+  const bytes = new Uint8Array(clean.length / 2);
+  for (let i = 0; i < bytes.length; i++) bytes[i] = parseInt(clean.substr(i * 2, 2), 16);
+  return bytes;
+}
+function bytesToHexBytes(bytes) {
+  return Array.from(bytes).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+function matchAt(bytes, offset, sig) {
+  if (offset + sig.bytes.length > bytes.length) return false;
+  for (let i = 0; i < sig.bytes.length; i++) if (bytes[offset + i] !== sig.bytes[i]) return false;
+  if (sig.extra && !sig.extra(bytes, offset)) return false;
+  return true;
+}
+function detectAtOffsetZero(bytes) {
+  for (const sig of SORTED_SIGS) if (matchAt(bytes, 0, sig)) return sig;
+  return null;
+}
+function deepScan(bytes) {
+  const limit = Math.min(bytes.length, DEEP_SCAN_CAP);
+  const byFirstByte = new Map();
+  for (const sig of DEEP_SIGS) {
+    const fb = sig.bytes[0];
+    if (!byFirstByte.has(fb)) byFirstByte.set(fb, []);
+    byFirstByte.get(fb).push(sig);
+  }
+  const found = [];
+  for (let i = 0; i < limit; i++) {
+    const candidates = byFirstByte.get(bytes[i]);
+    if (!candidates) continue;
+    for (const sig of candidates) {
+      if (matchAt(bytes, i, sig)) found.push({ offset: i, sig });
+    }
+  }
+  return { found, scannedBytes: limit };
+}
+function hexDump(bytes, maxBytes) {
+  const n = Math.min(bytes.length, maxBytes);
+  const lines = [];
+  for (let i = 0; i < n; i += 16) {
+    const chunk = bytes.slice(i, Math.min(i + 16, n));
+    const offset = i.toString(16).padStart(6, '0');
+    const hexPart = Array.from(chunk).map(b => b.toString(16).padStart(2, '0')).join(' ').padEnd(47, ' ');
+    const asciiPart = Array.from(chunk).map(b => (b >= 32 && b < 127) ? String.fromCharCode(b) : '.').join('');
+    lines.push(offset + '  ' + hexPart + '  ' + asciiPart);
+  }
+  return { text: lines.join('\n'), shown: n };
+}
+function addRow(tbody, cells) {
+  const tr = document.createElement('tr');
+  cells.forEach(c => { const td = document.createElement('td'); td.textContent = c; td.className = 'mono'; tr.appendChild(td); });
+  tbody.appendChild(tr);
+}
+
+function analyzeBytes(bytes) {
+  const detectCard = document.getElementById('mb-detect-card');
+  const detectBody = document.getElementById('mb-detect-body');
+  detectBody.innerHTML = '';
+  const topSig = detectAtOffsetZero(bytes);
+  addRow(detectBody, ['File size', bytes.length.toLocaleString() + ' bytes']);
+  addRow(detectBody, ['Type at offset 0', topSig ? topSig.name : 'not recognized']);
+  if (topSig) addRow(detectBody, ['Matched signature', bytesToHexBytes(topSig.bytes.slice(0, 16))]);
+  detectCard.style.display = 'flex';
+
+  const dumpCard = document.getElementById('mb-dump-card');
+  const { text, shown } = hexDump(bytes, 512);
+  document.getElementById('mb-dump-note').textContent = 'Showing first ' + shown.toLocaleString() + ' of ' + bytes.length.toLocaleString() + ' bytes' + (shown < bytes.length ? ' (truncated).' : '.');
+  document.getElementById('mb-dump').textContent = text;
+  dumpCard.style.display = 'flex';
+
+  const scanCard = document.getElementById('mb-scan-card');
+  const scanBody = document.getElementById('mb-scan-body');
+  scanBody.innerHTML = '';
+  const { found, scannedBytes } = deepScan(bytes);
+  document.getElementById('mb-scan-note').textContent = 'Scanned ' + scannedBytes.toLocaleString() + ' bytes for signatures ≥3 bytes long, at any offset. ' + found.length + ' match' + (found.length === 1 ? '' : 'es') + ' found.';
+  found.forEach(f => addRow(scanBody, ['0x' + f.offset.toString(16).padStart(6, '0') + '  (' + f.offset + ')', f.sig.name, bytesToHexBytes(f.sig.bytes)]));
+  scanCard.style.display = 'flex';
+}
+
+function analyzeFromHexInput() {
+  const err = document.getElementById('mb-error');
+  err.classList.remove('show');
+  const bytes = parseHexBytes(document.getElementById('mb-hex').value);
+  if (!bytes) {
+    err.textContent = 'Enter valid hex bytes (spaces, colons, and 0x prefixes are fine).';
+    err.classList.add('show');
+    ['mb-detect-card', 'mb-dump-card', 'mb-scan-card'].forEach(id => document.getElementById(id).style.display = 'none');
+    return;
+  }
+  analyzeBytes(bytes);
+}
+
+document.getElementById('mb-hex').addEventListener('input', analyzeFromHexInput);
+document.getElementById('mb-demo').addEventListener('click', () => {
+  document.getElementById('mb-hex').value = DEMO_HEX;
+  analyzeFromHexInput();
+});
+document.getElementById('mb-file').addEventListener('change', function (e) {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function () {
+    const bytes = new Uint8Array(reader.result);
+    document.getElementById('mb-hex').value = bytesToHexBytes(bytes);
+    analyzeBytes(bytes);
+  };
+  reader.readAsArrayBuffer(file);
+});
+
+analyzeFromHexInput();
+
+</script>
+</body>
+</html>
