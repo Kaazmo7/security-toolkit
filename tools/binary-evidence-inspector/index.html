@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Binary Evidence Inspector</title>
+<style>
+:root{color-scheme:dark;--bg:#07111f;--panel:#101d30;--line:#29405e;--text:#e7f0ff;--muted:#9cb0ca;--accent:#54d6a0}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at top,#142b48,#07111f 55%);color:var(--text);font:15px/1.45 system-ui,sans-serif}main{max-width:1120px;margin:auto;padding:32px 18px 60px}h1{margin:0 0 6px;color:var(--accent)}p,.hint{color:var(--muted)}section{background:rgba(16,29,48,.94);border:1px solid var(--line);border-radius:14px;padding:18px;margin-top:16px}label{display:block;font-weight:700;margin:10px 0 6px}input{width:100%;background:#07111f;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:10px;font:inherit}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:12px}button{background:var(--accent);color:#062014;border:0;border-radius:8px;padding:10px 14px;font-weight:800;cursor:pointer;margin:14px 7px 0 0}button:disabled{opacity:.45;cursor:not-allowed}.note{border-left:3px solid var(--accent);padding-left:10px}table{width:100%;border-collapse:collapse;font-size:14px}th,td{border-bottom:1px solid var(--line);padding:8px;text-align:left;vertical-align:top}th{color:var(--accent)}pre{white-space:pre-wrap;word-break:break-word;background:#06101d;border:1px solid var(--line);padding:14px;border-radius:8px;max-height:390px;overflow:auto}code{word-break:break-all}
+</style>
+</head>
+<body><main>
+<h1>Binary Evidence Inspector</h1>
+<p>Read-only local triage for suspicious files and forensic artifacts. It never executes uploaded files or sends them to a server.</p>
+<section>
+  <label for="file">Evidence file</label><input id="file" type="file">
+  <div class="grid"><div><label for="min">Minimum string length</label><input id="min" type="number" min="3" max="128" value="5"></div><div><label for="max">Maximum displayed strings</label><input id="max" type="number" min="100" max="20000" value="3000"></div></div>
+  <button id="run" disabled>Inspect file</button><button id="report" disabled>Download report.json</button>
+  <p id="status" class="note">Select a file to calculate its evidence summary.</p>
+</section>
+<section><strong>Evidence summary</strong><div id="summary" class="hint">No file inspected.</div></section>
+<section><strong>Indicators</strong><div id="indicators" class="hint">No indicators extracted.</div></section>
+<section><strong>Strings</strong><pre id="strings">No strings extracted.</pre></section>
+</main>
+<script>
+const $=id=>document.getElementById(id);let last=null;
+const hex=b=>Array.from(b).map(x=>x.toString(16).padStart(2,'0')).join('');
+function typeOf(b){const at=(offset,...v)=>v.every((x,i)=>b[offset+i]===x);if(at(0,0x7f,0x45,0x4c,0x46))return 'ELF executable';if(at(0,0x4d,0x5a))return 'Windows PE / DOS executable';if(at(0,0x50,0x4b,3,4))return 'ZIP-based archive';if(at(0,0x25,0x50,0x44,0x46,0x2d))return 'PDF document';if(at(0,0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a))return 'PNG image';if(at(0,0xff,0xd8,0xff))return 'JPEG image';if(at(0,0x1f,0x8b))return 'Gzip archive';return 'Unknown / unrecognized';}
+function entropy(b){if(!b.length)return 0;const c=new Uint32Array(256);for(const x of b)c[x]++;let h=0;for(const n of c)if(n){const p=n/b.length;h-=p*Math.log2(p);}return h;}
+function asciiStrings(b,min,limit){const found=[],seen=new Set();let run=[];const push=()=>{const s=String.fromCharCode(...run);if(s.length>=min&&!seen.has(s)){seen.add(s);found.push(s);}run=[];};for(const x of b){if(x>=32&&x<=126)run.push(x);else push();if(found.length>=limit)break;}push();return found;}
+function utf16Strings(b,min,limit){const found=[],seen=new Set();for(let i=0;i+1<b.length&&found.length<limit;){let a=[];while(i+1<b.length&&b[i]>=32&&b[i]<=126&&b[i+1]===0){a.push(b[i]);i+=2;}const s=String.fromCharCode(...a);if(s.length>=min&&!seen.has(s)){seen.add(s);found.push(s);}if(!a.length)i++;}return found;}
+function indicators(strings){const blob=strings.join('\n'),urls=[...new Set(blob.match(/https?:\/\/[^\s"'<>]+/gi)||[])],ips=[...new Set(blob.match(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g)||[])],emails=[...new Set(blob.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi)||[])];return{urls,ips,emails};}
+async function inspect(file){const b=new Uint8Array(await file.arrayBuffer()),min=Math.max(3,Number($('min').value)||5),limit=Math.min(20000,Math.max(100,Number($('max').value)||3000)),ascii=asciiStrings(b,min,limit),utf16=utf16Strings(b,min,limit),all=[...new Set([...ascii,...utf16])].slice(0,limit),digest=hex(new Uint8Array(await crypto.subtle.digest('SHA-256',b)));last={name:file.name,size:b.length,type:typeOf(b),sha256:digest,entropy:entropy(b),asciiStrings:ascii.length,utf16Strings:utf16.length,indicators:indicators(all),strings:all};return last;}
+function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function show(r){$('summary').innerHTML='<table><tr><th>File</th><td>'+esc(r.name)+'</td></tr><tr><th>Detected type</th><td>'+esc(r.type)+'</td></tr><tr><th>Size</th><td>'+r.size.toLocaleString()+' bytes</td></tr><tr><th>SHA-256</th><td><code>'+r.sha256+'</code></td></tr><tr><th>Entropy</th><td>'+r.entropy.toFixed(3)+' / 8.000</td></tr><tr><th>Extracted strings</th><td>'+r.strings.length.toLocaleString()+' shown ('+r.asciiStrings+' ASCII, '+r.utf16Strings+' UTF-16LE)</td></tr></table>';const i=r.indicators;$('indicators').innerHTML='<table><tr><th>URLs</th><td>'+esc(i.urls.join('\n')||'None found')+'</td></tr><tr><th>IPv4 addresses</th><td>'+esc(i.ips.join('\n')||'None found')+'</td></tr><tr><th>Email addresses</th><td>'+esc(i.emails.join('\n')||'None found')+'</td></tr></table>';$('strings').textContent=r.strings.join('\n')||'No printable strings met the selected length.';}
+$('file').addEventListener('change',e=>{$('run').disabled=!e.target.files.length;$('status').textContent=e.target.files.length?'Ready to inspect '+e.target.files[0].name+'.':'Select a file to calculate its evidence summary.';});$('run').onclick=async()=>{try{$('status').textContent='Calculating hash, entropy, and strings…';last=await inspect($('file').files[0]);show(last);$('report').disabled=false;$('status').textContent='Inspection complete. Evidence stayed local to this browser.';}catch(e){$('status').textContent='Inspection failed: '+e.message;}};$('report').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(last,null,2)+'\n'],{type:'application/json'}));a.download='evidence-report.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);};
+</script></body></html>
