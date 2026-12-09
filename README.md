@@ -1,6 +1,6 @@
 # Security Toolkit
 
-52 small, client-side security, forensics, and CTF tools in one repo. Each tool is a single `index.html` that runs entirely in the browser, with no server and no uploads.
+45 small, client-side security, forensics, and CTF tools in one repo. Each tool is a single `index.html` that runs entirely in the browser, with no server and no uploads.
 
 Live: https://kaazmo7.github.io/security-toolkit/ (goes live once the repo is public and GitHub Pages is enabled)
 
@@ -23,10 +23,8 @@ These tools used to live in one repo each. They were combined here with their gi
 - [cidr-calc](https://kaazmo7.github.io/security-toolkit/tools/cidr-calc/): IPv4 subnet and CIDR calculator: network, broadcast, netmask, and host range.
 - [pkt-decoder](https://kaazmo7.github.io/security-toolkit/tools/pkt-decoder/): Decodes Ethernet, IPv4, TCP/UDP/ICMP headers from raw packet hex, field by field, with checksum validation.
 - [dns-hexdump-lab](https://kaazmo7.github.io/security-toolkit/tools/dns-hexdump-lab/): Decodes raw and 16-bit word-swapped DNS hexdumps: Ethernet, IPv4, UDP, DNS compression pointers, and common records.
-- [dns-tunneling-heuristic](https://kaazmo7.github.io/security-toolkit/tools/dns-tunneling-heuristic/): Sorts pasted domain names by length to help review for high-entropy labels.
 - [pcap-triage](https://kaazmo7.github.io/security-toolkit/tools/pcap-triage/): PCAP flow summarizer and payload exporter for authorized forensic or NCL challenge evidence.
 - [pcap-conversation-summarizer](https://kaazmo7.github.io/security-toolkit/tools/pcap-conversation-summarizer/): Conversation summary for CSV exported from tshark/Wireshark.
-- [pcap-transfer-finder](https://kaazmo7.github.io/security-toolkit/tools/pcap-transfer-finder/): Filters tshark CSV/text exports for file-transfer indicators such as GET, POST, FTP, SMB, and .exe/.zip/.pdf.
 - [network-investigation-workbench](https://kaazmo7.github.io/security-toolkit/tools/network-investigation-workbench/): Read-only classic-PCAP triage that maps IPv4 conversations and DNS query names.
 - [scan-report-reader](https://kaazmo7.github.io/security-toolkit/tools/scan-report-reader/): Imports Nmap XML and summarizes open services from authorized lab scan results.
 
@@ -46,8 +44,6 @@ These tools used to live in one repo each. They were combined here with their gi
 - [registry-radar](https://kaazmo7.github.io/security-toolkit/tools/registry-radar/): Triage viewer for XML exports of Windows registry hives: reconstructs paths and highlights suspicious or Base64-looking values.
 - [windows-artifact-timeline](https://kaazmo7.github.io/security-toolkit/tools/windows-artifact-timeline/): Merges exported Windows forensic artifacts into one timeline.
 - [windows-event-id-navigator](https://kaazmo7.github.io/security-toolkit/tools/windows-event-id-navigator/): Looks up and groups Windows Event IDs (such as 4624, 4625, 4688) from exported logs, with pivot notes.
-- [lnk-jumplist-inspector](https://kaazmo7.github.io/security-toolkit/tools/lnk-jumplist-inspector/): Summarizes target, arguments, and created time from LNK/Jump List parser JSON output.
-- [mft-timestamp-comparator](https://kaazmo7.github.io/security-toolkit/tools/mft-timestamp-comparator/): Compares $SI and $FN timestamps in MFT CSV exports and lists the rows that differ.
 - [browser-history-investigator](https://kaazmo7.github.io/security-toolkit/tools/browser-history-investigator/): Analyzer for JSON browser-history exports.
 
 ### Files, images & evidence
@@ -68,9 +64,6 @@ These tools used to live in one repo each. They were combined here with their gi
 
 ### Detection rules & threat hunting
 
-- [yara-string-builder](https://kaazmo7.github.io/security-toolkit/tools/yara-string-builder/): Builds a YARA rule (ascii, wide, nocase strings; any of them) from a list of selected strings.
-- [sigma-rule-explainer](https://kaazmo7.github.io/security-toolkit/tools/sigma-rule-explainer/): Pulls the log source, detection fields, and status out of pasted Sigma YAML.
-- [threat-hunt-query-builder](https://kaazmo7.github.io/security-toolkit/tools/threat-hunt-query-builder/): Turns an IOC (IP, domain, hash, or process) into Splunk, KQL, and Elastic search queries.
 - [ioc-extractor](https://kaazmo7.github.io/security-toolkit/tools/ioc-extractor/): Regex-based extraction of common indicators from reports, logs, and static strings.
 - [powershell-deobfuscation-notebook](https://kaazmo7.github.io/security-toolkit/tools/powershell-deobfuscation-notebook/): Read-only decoding aid for PowerShell: rejoins split strings and decodes -EncodedCommand payloads.
 - [source-scout](https://kaazmo7.github.io/security-toolkit/tools/source-scout/): Multi-file source-code triage viewer that flags patterns such as SQL built by concatenation and embedded secrets.

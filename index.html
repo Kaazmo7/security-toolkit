@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Security Toolkit</title>
-  <meta name="description" content="52 small, client-side security and forensics tools. Everything runs in your browser.">
+  <meta name="description" content="45 small, client-side security and forensics tools. Everything runs in your browser.">
   <style>
     :root { color-scheme: dark; --bg:#07111f; --card:#101d30; --line:#29405e; --text:#e7f0ff; --muted:#9fb3cc; --accent:#54d6a0; }
     * { box-sizing: border-box; }
@@ -30,15 +30,15 @@
 <body>
   <main>
     <h1>Security Toolkit</h1>
-    <p class="lead">52 small, client-side security, forensics, and CTF tools. Each one is a single HTML file that runs entirely in your browser; nothing you paste or open is uploaded.</p>
+    <p class="lead">45 small, client-side security, forensics, and CTF tools. Each one is a single HTML file that runs entirely in your browser; nothing you paste or open is uploaded.</p>
     <nav aria-label="Categories">
       <ul>
       <li><a href="#encoding--crypto-passwords">Encoding, crypto &amp; passwords</a> <span class="count">7</span></li>
-      <li><a href="#network-packet-analysis">Network &amp; packet analysis</a> <span class="count">9</span></li>
+      <li><a href="#network-packet-analysis">Network &amp; packet analysis</a> <span class="count">7</span></li>
       <li><a href="#logs-timelines">Logs &amp; timelines</a> <span class="count">8</span></li>
-      <li><a href="#windows-artifacts">Windows artifacts</a> <span class="count">6</span></li>
+      <li><a href="#windows-artifacts">Windows artifacts</a> <span class="count">4</span></li>
       <li><a href="#files--images-evidence">Files, images &amp; evidence</a> <span class="count">13</span></li>
-      <li><a href="#detection-rules-threat-hunting">Detection rules &amp; threat hunting</a> <span class="count">6</span></li>
+      <li><a href="#detection-rules-threat-hunting">Detection rules &amp; threat hunting</a> <span class="count">3</span></li>
       <li><a href="#web--email-osint">Web, email &amp; OSINT</a> <span class="count">3</span></li>
       </ul>
     </nav>
@@ -91,20 +91,12 @@
           <p>Decodes raw and 16-bit word-swapped DNS hexdumps: Ethernet, IPv4, UDP, DNS compression pointers, and common records.</p>
         </li>
         <li>
-          <a href="tools/dns-tunneling-heuristic/index.html">dns-tunneling-heuristic</a>
-          <p>Sorts pasted domain names by length to help review for high-entropy labels.</p>
-        </li>
-        <li>
           <a href="tools/pcap-triage/index.html">pcap-triage</a>
           <p>PCAP flow summarizer and payload exporter for authorized forensic or NCL challenge evidence.</p>
         </li>
         <li>
           <a href="tools/pcap-conversation-summarizer/index.html">pcap-conversation-summarizer</a>
           <p>Conversation summary for CSV exported from tshark/Wireshark.</p>
-        </li>
-        <li>
-          <a href="tools/pcap-transfer-finder/index.html">pcap-transfer-finder</a>
-          <p>Filters tshark CSV/text exports for file-transfer indicators such as GET, POST, FTP, SMB, and .exe/.zip/.pdf.</p>
         </li>
         <li>
           <a href="tools/network-investigation-workbench/index.html">network-investigation-workbench</a>
@@ -167,14 +159,6 @@
         <li>
           <a href="tools/windows-event-id-navigator/index.html">windows-event-id-navigator</a>
           <p>Looks up and groups Windows Event IDs (such as 4624, 4625, 4688) from exported logs, with pivot notes.</p>
-        </li>
-        <li>
-          <a href="tools/lnk-jumplist-inspector/index.html">lnk-jumplist-inspector</a>
-          <p>Summarizes target, arguments, and created time from LNK/Jump List parser JSON output.</p>
-        </li>
-        <li>
-          <a href="tools/mft-timestamp-comparator/index.html">mft-timestamp-comparator</a>
-          <p>Compares $SI and $FN timestamps in MFT CSV exports and lists the rows that differ.</p>
         </li>
         <li>
           <a href="tools/browser-history-investigator/index.html">browser-history-investigator</a>
@@ -242,18 +226,6 @@
     <section id="detection-rules-threat-hunting">
       <h2>Detection rules &amp; threat hunting</h2>
       <ul class="tools">
-        <li>
-          <a href="tools/yara-string-builder/index.html">yara-string-builder</a>
-          <p>Builds a YARA rule (ascii, wide, nocase strings; any of them) from a list of selected strings.</p>
-        </li>
-        <li>
-          <a href="tools/sigma-rule-explainer/index.html">sigma-rule-explainer</a>
-          <p>Pulls the log source, detection fields, and status out of pasted Sigma YAML.</p>
-        </li>
-        <li>
-          <a href="tools/threat-hunt-query-builder/index.html">threat-hunt-query-builder</a>
-          <p>Turns an IOC (IP, domain, hash, or process) into Splunk, KQL, and Elastic search queries.</p>
-        </li>
         <li>
           <a href="tools/ioc-extractor/index.html">ioc-extractor</a>
           <p>Regex-based extraction of common indicators from reports, logs, and static strings.</p>
