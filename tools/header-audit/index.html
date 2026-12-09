@@ -1,0 +1,564 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>header-audit</title>
+<meta name="description" content="Paste raw HTTP response headers to grade security headers (CSP, HSTS, X-Frame-Options, and more) and audit Set-Cookie flags, entirely client-side.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0b0c12;
+  --surface: #12141d;
+  --surface-2: #181b26;
+  --border: #262b3a;
+  --border-soft: #1c2030;
+  --text: #e7e9f2;
+  --text-muted: #9096ab;
+  --text-dim: #5b6178;
+  --accent: #e879f9;
+  --accent-soft: rgba(232,121,249, 0.14);
+  --accent-border: rgba(232,121,249, 0.35);
+  --good: #4ade80;
+  --warn: #fbbf24;
+  --bad: #fb7185;
+  --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --sans: 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--text);
+}
+
+body {
+  font-family: var(--sans);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 48px 20px 32px;
+  line-height: 1.55;
+}
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 800px 500px at 15% -10%, var(--accent-soft), transparent 60%),
+    radial-gradient(ellipse 600px 400px at 100% 10%, rgba(255,255,255,0.02), transparent 60%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.wrap {
+  width: 100%;
+  max-width: 760px;
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+header.page-head {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--border-soft);
+}
+
+.kicker {
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+
+.kicker a { color: var(--text-dim); text-decoration: none; border-bottom: 1px dotted var(--text-dim); }
+.kicker a:hover { color: var(--accent); border-color: var(--accent); }
+
+h1 {
+  font-family: var(--mono);
+  font-size: clamp(28px, 5vw, 36px);
+  font-weight: 700;
+  margin: 0;
+  color: var(--text);
+  text-wrap: balance;
+}
+
+h1 .bracket { color: var(--accent); }
+
+.tagline {
+  font-size: 15px;
+  color: var(--text-muted);
+  max-width: 62ch;
+  text-wrap: balance;
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.card h2 {
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.card h2::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  flex: none;
+}
+
+label {
+  font-size: 13px;
+  color: var(--text-muted);
+  display: block;
+  margin-bottom: 6px;
+}
+
+input[type="text"], input[type="password"], input[type="number"], textarea, select {
+  width: 100%;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 14px;
+  padding: 10px 12px;
+  outline: none;
+  transition: border-color .15s ease;
+}
+
+textarea { resize: vertical; min-height: 90px; }
+
+input:focus, textarea:focus, select:focus, button:focus-visible {
+  border-color: var(--accent);
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.row { display: flex; gap: 12px; flex-wrap: wrap; }
+.row > * { flex: 1; min-width: 140px; }
+
+button {
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  color: var(--accent);
+  padding: 9px 14px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background .15s ease, transform .1s ease;
+}
+
+button:hover { background: var(--accent-border); }
+button:active { transform: scale(0.98); }
+
+button.ghost {
+  background: transparent;
+  border-color: var(--border);
+  color: var(--text-muted);
+}
+button.ghost:hover { border-color: var(--text-muted); color: var(--text); background: var(--surface-2); }
+
+.output-field {
+  position: relative;
+}
+
+.output-field .copy-btn {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  padding: 4px 10px;
+  font-size: 11px;
+}
+
+.mono-out {
+  font-family: var(--mono);
+  font-size: 13px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px 14px;
+  word-break: break-all;
+  white-space: pre-wrap;
+  color: var(--text);
+  min-height: 20px;
+}
+
+.field-label-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.field-label-row label { margin-bottom: 0; }
+
+.hash-row { display: flex; flex-direction: column; gap: 4px; }
+.hash-row .algo { font-family: var(--mono); font-size: 11px; letter-spacing: 0.08em; color: var(--text-dim); text-transform: uppercase; }
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--mono);
+  font-size: 12px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+}
+
+.pill.good { color: var(--good); border-color: rgba(74,222,128,0.35); background: rgba(74,222,128,0.08); }
+.pill.warn { color: var(--warn); border-color: rgba(251,191,36,0.35); background: rgba(251,191,36,0.08); }
+.pill.bad { color: var(--bad); border-color: rgba(251,113,133,0.35); background: rgba(251,113,133,0.08); }
+
+.banner {
+  border-radius: 8px;
+  padding: 10px 14px;
+  font-size: 13px;
+  border: 1px solid var(--border);
+  display: none;
+}
+.banner.show { display: block; }
+.banner.warn { background: rgba(251,191,36,0.08); border-color: rgba(251,191,36,0.35); color: var(--warn); }
+.banner.bad { background: rgba(251,113,133,0.08); border-color: rgba(251,113,133,0.35); color: var(--bad); }
+
+table { border-collapse: collapse; width: 100%; font-family: var(--mono); font-size: 13px; }
+th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--border-soft); }
+th { color: var(--text-dim); font-weight: 500; text-transform: uppercase; font-size: 11px; letter-spacing: .06em; }
+tbody tr:hover { background: var(--surface-2); }
+
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 560px) { .grid-2 { grid-template-columns: 1fr; } }
+
+.slider-row { display: flex; align-items: center; gap: 12px; }
+.slider-row input[type="range"] { flex: 1; accent-color: var(--accent); }
+.slider-val { font-family: var(--mono); color: var(--accent); min-width: 2.5em; text-align: right; }
+
+.bar {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  overflow: hidden;
+  border: 1px solid var(--border);
+}
+.bar-fill { height: 100%; border-radius: 999px; transition: width .2s ease, background .2s ease; }
+
+.overflow-x { overflow-x: auto; }
+
+.mono { font-family: var(--mono); }
+
+.copy-inline {
+  background: none;
+  border: none;
+  color: var(--text-dim);
+  cursor: pointer;
+  font-family: var(--mono);
+  font-size: 11px;
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+.copy-inline:hover { color: var(--accent); background: var(--surface-2); }
+
+footer.page-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 4px;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--text-dim);
+  padding-top: 12px;
+  text-align: center;
+}
+footer.page-foot a { color: var(--text-muted); text-decoration: none; }
+footer.page-foot a:hover { color: var(--accent); }
+footer.page-foot .dot { color: var(--border); margin: 0 2px; }
+footer.page-foot .home { color: var(--accent); }
+
+.hint { font-size: 12px; color: var(--text-dim); }
+
+::selection { background: var(--accent-soft); color: var(--text); }
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="page-head">
+    <div class="kicker">part of a small toolkit &middot; <a href="https://m4tthew.org">m4tthew.org</a></div>
+    <h1><span class="bracket">&gt;</span> header-audit</h1>
+    <p class="tagline">HTTP security header & cookie auditor</p>
+  </header>
+
+  
+<div class="card">
+  <h2>Input</h2>
+  <label for="ha-input">Paste raw HTTP response headers (e.g. from <span class="mono">curl -I</span> or browser devtools)</label>
+  <textarea id="ha-input" spellcheck="false" style="min-height:220px;">HTTP/1.1 200 OK
+Date: Wed, 26 Aug 2026 03:00:00 GMT
+Server: nginx/1.24.0
+Content-Type: text/html; charset=UTF-8
+Strict-Transport-Security: max-age=31536000; includeSubDomains
+X-Content-Type-Options: nosniff
+X-Frame-Options: SAMEORIGIN
+Referrer-Policy: strict-origin-when-cross-origin
+Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'
+Set-Cookie: session=abc123; Path=/; HttpOnly; Secure; SameSite=Lax
+Set-Cookie: tracking=xyz789; Path=/</textarea>
+  <p class="hint">Nothing is sent anywhere — this parses the text you paste, entirely in your browser.</p>
+</div>
+
+<div class="card">
+  <h2>Overall</h2>
+  <div class="row" style="align-items:center;">
+    <span class="pill" id="ha-score-pill" style="font-size:15px; padding:8px 16px;">—</span>
+    <span class="hint" id="ha-score-detail"></span>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Security headers</h2>
+  <div class="overflow-x"><table>
+    <thead><tr><th>Header</th><th>Status</th><th>Value</th><th>Note</th></tr></thead>
+    <tbody id="ha-checks-body"></tbody>
+  </table></div>
+</div>
+
+<div class="card" id="ha-cookies-card" style="display:none;">
+  <h2>Cookies</h2>
+  <div class="overflow-x"><table>
+    <thead><tr><th>Name</th><th>Secure</th><th>HttpOnly</th><th>SameSite</th><th>Note</th></tr></thead>
+    <tbody id="ha-cookies-body"></tbody>
+  </table></div>
+</div>
+
+<div class="card">
+  <h2>All parsed headers</h2>
+  <div class="overflow-x"><table><tbody id="ha-all-body"></tbody></table></div>
+</div>
+
+
+  <footer class="page-foot">
+    <a href="https://github.com/Kaazmo7/cidr-calc">cidr-calc</a><span class="dot">&middot;</span><a href="https://github.com/Kaazmo7/hashkit">hashkit</a><span class="dot">&middot;</span><a href="https://github.com/Kaazmo7/jwt-inspector">jwt-inspector</a><span class="dot">&middot;</span><a href="https://github.com/Kaazmo7/cipher-toolkit">cipher-toolkit</a><span class="dot">&middot;</span><a href="https://github.com/Kaazmo7/passphrase-lab">passphrase-lab</a><span class="dot">&middot;</span><a href="https://github.com/Kaazmo7/pkt-decoder">pkt-decoder</a><span class="dot">&middot;</span><a href="https://github.com/Kaazmo7/log-triage">log-triage</a><span class="dot">&middot;</span><a href="https://github.com/Kaazmo7/exif-scope">exif-scope</a><span class="dot">&middot;</span><a href="https://github.com/Kaazmo7/magic-bytes">magic-bytes</a>
+    <span class="dot">&middot;</span>
+    <a class="home" href="https://m4tthew.org">m4tthew.org</a>
+  </footer>
+</div>
+<script>
+
+function bytesToBase64(bytes) {
+  let binary = '';
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+  }
+  return btoa(binary);
+}
+function base64ToBytes(b64) {
+  const binary = atob(b64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return bytes;
+}
+document.addEventListener('click', function (e) {
+  const btn = e.target.closest('[data-copy-target]');
+  if (!btn) return;
+  const el = document.getElementById(btn.getAttribute('data-copy-target'));
+  if (!el) return;
+  const text = el.value !== undefined ? el.value : el.textContent;
+  navigator.clipboard.writeText(text).then(function () {
+    const original = btn.textContent;
+    btn.textContent = 'copied';
+    setTimeout(function () { btn.textContent = original; }, 1200);
+  }).catch(function () {});
+});
+
+
+
+function parseHeaders(text) {
+  const lines = text.split('\n').map(l => l.replace(/\r$/, '')).filter(l => l.trim().length);
+  let statusLine = null;
+  let start = 0;
+  if (lines.length && /^HTTP\/\d/.test(lines[0].trim())) { statusLine = lines[0].trim(); start = 1; }
+  const headers = [];
+  for (let i = start; i < lines.length; i++) {
+    const idx = lines[i].indexOf(':');
+    if (idx === -1) continue;
+    headers.push({ name: lines[i].slice(0, idx).trim(), value: lines[i].slice(idx + 1).trim() });
+  }
+  return { statusLine, headers };
+}
+function getHeader(headers, name) {
+  const h = headers.find(h => h.name.toLowerCase() === name.toLowerCase());
+  return h ? h.value : null;
+}
+function getAllHeaders(headers, name) {
+  return headers.filter(h => h.name.toLowerCase() === name.toLowerCase()).map(h => h.value);
+}
+
+const CHECKS = [
+  { label: 'Strict-Transport-Security', evaluate(headers) {
+      const v = getHeader(headers, 'strict-transport-security');
+      if (!v) return { status: 'fail', value: '—', note: 'Missing — without HSTS, browsers may still try plain HTTP.' };
+      const m = v.match(/max-age=(\d+)/i);
+      const maxAge = m ? parseInt(m[1], 10) : 0;
+      if (maxAge >= 15768000) return { status: 'pass', value: v, note: 'max-age is at least ~6 months.' };
+      if (maxAge > 0) return { status: 'warn', value: v, note: 'Present, but max-age is under ~6 months.' };
+      return { status: 'warn', value: v, note: 'Present but no usable max-age found.' };
+  }},
+  { label: 'Content-Security-Policy', evaluate(headers) {
+      const v = getHeader(headers, 'content-security-policy');
+      if (!v) return { status: 'fail', value: '—', note: 'Missing — no defense-in-depth against injected scripts.' };
+      if (/unsafe-inline|unsafe-eval/i.test(v)) return { status: 'warn', value: v, note: "Present but allows 'unsafe-inline' / 'unsafe-eval', which weakens it." };
+      return { status: 'pass', value: v, note: 'Present with a restrictive policy.' };
+  }},
+  { label: 'X-Frame-Options', evaluate(headers) {
+      const v = getHeader(headers, 'x-frame-options');
+      const csp = getHeader(headers, 'content-security-policy') || '';
+      if (!v) {
+        if (/frame-ancestors/i.test(csp)) return { status: 'pass', value: '—', note: "Missing, but CSP's frame-ancestors covers clickjacking protection." };
+        return { status: 'fail', value: '—', note: 'Missing — the page can be framed by any site (clickjacking risk).' };
+      }
+      if (/^(deny|sameorigin)$/i.test(v.trim())) return { status: 'pass', value: v, note: 'Restrictive value set.' };
+      return { status: 'warn', value: v, note: 'Present but using a non-standard or deprecated value.' };
+  }},
+  { label: 'X-Content-Type-Options', evaluate(headers) {
+      const v = getHeader(headers, 'x-content-type-options');
+      if (v && v.trim().toLowerCase() === 'nosniff') return { status: 'pass', value: v, note: 'MIME sniffing disabled.' };
+      if (v) return { status: 'warn', value: v, note: "Present but not set to 'nosniff'." };
+      return { status: 'fail', value: '—', note: 'Missing — browsers may MIME-sniff the response body.' };
+  }},
+  { label: 'Referrer-Policy', evaluate(headers) {
+      const v = getHeader(headers, 'referrer-policy');
+      if (!v) return { status: 'fail', value: '—', note: 'Missing — the browser default varies.' };
+      if (/unsafe-url/i.test(v)) return { status: 'warn', value: v, note: 'Present but leaks the full referrer to any origin.' };
+      return { status: 'pass', value: v, note: 'A reasonably strict policy is set.' };
+  }},
+  { label: 'Permissions-Policy', evaluate(headers) {
+      const v = getHeader(headers, 'permissions-policy');
+      if (!v) return { status: 'warn', value: '—', note: 'Missing — not critical, but embedded content gets default access to browser features.' };
+      return { status: 'pass', value: v, note: 'Present.' };
+  }},
+];
+
+function parseCookies(headers) {
+  return getAllHeaders(headers, 'set-cookie').map(raw => {
+    const parts = raw.split(';').map(p => p.trim()).filter(Boolean);
+    const nameValue = parts[0] || '';
+    const attrs = parts.slice(1);
+    const eqIdx = nameValue.indexOf('=');
+    const name = eqIdx === -1 ? nameValue : nameValue.slice(0, eqIdx);
+    const lowerAttrs = attrs.map(a => a.toLowerCase());
+    const secure = lowerAttrs.includes('secure');
+    const httpOnly = lowerAttrs.includes('httponly');
+    const sameSiteAttr = attrs.find(a => a.toLowerCase().startsWith('samesite'));
+    const sameSite = sameSiteAttr ? (sameSiteAttr.split('=')[1] || 'Strict') : null;
+    let note;
+    if (secure && httpOnly && sameSite) note = 'Fully flagged.';
+    else {
+      const missing = [];
+      if (!secure) missing.push('Secure');
+      if (!httpOnly) missing.push('HttpOnly');
+      if (!sameSite) missing.push('SameSite');
+      note = 'Missing ' + missing.join(', ') + '.';
+    }
+    return { name, secure, httpOnly, sameSite, note };
+  });
+}
+
+function pill(text, cls) {
+  const s = document.createElement('span');
+  s.className = 'pill' + (cls ? ' ' + cls : '');
+  s.textContent = text;
+  return s;
+}
+function boolPill(v) { return pill(v ? 'yes' : 'no', v ? 'good' : 'bad'); }
+function addRow(tbody, cells) {
+  const tr = document.createElement('tr');
+  cells.forEach(c => {
+    const td = document.createElement('td');
+    if (c instanceof Node) td.appendChild(c); else td.textContent = c;
+    tr.appendChild(td);
+  });
+  tbody.appendChild(tr);
+}
+
+function analyze() {
+  const { headers } = parseHeaders(document.getElementById('ha-input').value);
+
+  const checksBody = document.getElementById('ha-checks-body');
+  checksBody.innerHTML = '';
+  let score = 0;
+  CHECKS.forEach(check => {
+    const result = check.evaluate(headers);
+    if (result.status === 'pass') score += 1;
+    else if (result.status === 'warn') score += 0.5;
+    const statusPill = pill(result.status, result.status === 'pass' ? 'good' : result.status === 'warn' ? 'warn' : 'bad');
+    addRow(checksBody, [check.label, statusPill, result.value, result.note]);
+  });
+  const pct = CHECKS.length ? score / CHECKS.length : 0;
+  let grade;
+  if (pct >= 0.9) grade = 'Excellent';
+  else if (pct >= 0.7) grade = 'Good';
+  else if (pct >= 0.4) grade = 'Needs work';
+  else grade = 'Poor';
+  const scorePill = document.getElementById('ha-score-pill');
+  scorePill.textContent = grade + '  (' + score.toFixed(1) + ' / ' + CHECKS.length + ')';
+  scorePill.className = 'pill ' + (pct >= 0.9 ? 'good' : pct >= 0.7 ? 'good' : pct >= 0.4 ? 'warn' : 'bad');
+  document.getElementById('ha-score-detail').textContent = 'A pass counts as 1 point, a warning as 0.5, a fail as 0, across ' + CHECKS.length + ' security headers.';
+
+  const cookies = parseCookies(headers);
+  const cookiesCard = document.getElementById('ha-cookies-card');
+  const cookiesBody = document.getElementById('ha-cookies-body');
+  cookiesBody.innerHTML = '';
+  cookies.forEach(c => addRow(cookiesBody, [c.name, boolPill(c.secure), boolPill(c.httpOnly), c.sameSite || pill('none', 'bad'), c.note]));
+  cookiesCard.style.display = cookies.length ? 'flex' : 'none';
+
+  const allBody = document.getElementById('ha-all-body');
+  allBody.innerHTML = '';
+  headers.forEach(h => addRow(allBody, [h.name, h.value]));
+}
+
+document.getElementById('ha-input').addEventListener('input', analyze);
+analyze();
+
+</script>
+</body>
+</html>
